@@ -65,6 +65,16 @@ export class SupabaseService {
         .single();
 
       if (error || !data) {
+        // Intentar auto-aprovisionar perfil si no existía previamente
+        const { data: rpcData, error: rpcError } = await this.supabase.rpc('ensure_user_profile');
+        if (!rpcError && rpcData?.profile) {
+          const profile: UserProfile = rpcData.profile as UserProfile;
+          this.currentUser.set(profile);
+          this.currentRole.set(profile.role);
+          this.isAuthenticated.set(true);
+          return profile;
+        }
+
         console.warn('Perfil de usuario no encontrado o inactivo:', error?.message);
         this.clearUserState();
         return null;
