@@ -6,6 +6,8 @@ import { LoginComponent } from './features/auth/login/login.component';
 import { PatientListComponent } from './features/patients/patient-list/patient-list.component';
 import { PatientDetailComponent } from './features/patients/patient-detail/patient-detail.component';
 import { UserListComponent } from './features/users/user-list/user-list.component';
+import { StudyListComponent } from './features/studies/study-list/study-list.component';
+import { ProfileListComponent } from './features/profiles/profile-list/profile-list.component';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
@@ -35,6 +37,20 @@ export const routes: Routes = [
       {
         path: 'patients/:id',
         component: PatientDetailComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
+      },
+      // Módulo de Estudios Clínicos
+      {
+        path: 'studies',
+        component: StudyListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA', 'TECNICO'] }
+      },
+      // Módulo de Perfiles Clínicos
+      {
+        path: 'profiles',
+        component: ProfileListComponent,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
       },
