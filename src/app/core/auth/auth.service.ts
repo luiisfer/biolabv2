@@ -104,6 +104,9 @@ export class AuthService {
     if (message.includes('Invalid login credentials')) {
       return 'Correo electrónico o contraseña incorrectos.';
     }
+    if (message.includes('Failed to fetch') || message.includes('NetworkError')) {
+      return 'No se pudo conectar con el servidor de Supabase. Verifique su conexión y configuración del proyecto.';
+    }
     if (message.includes('Email not confirmed')) {
       return 'El correo electrónico no ha sido confirmado aún.';
     }
