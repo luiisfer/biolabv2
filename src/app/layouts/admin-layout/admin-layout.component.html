@@ -1,0 +1,72 @@
+<div class="layout-container">
+  <!-- Topbar Principal -->
+  <mat-toolbar color="primary" class="topbar">
+    <button mat-icon-button (click)="toggleSidebar()" aria-label="Alternar menú">
+      <mat-icon>menu</mat-icon>
+    </button>
+
+    <div class="brand-logo">
+      <mat-icon class="brand-icon">health_and_safety</mat-icon>
+      <span class="brand-name">BioLab</span>
+      <span class="brand-tag">Gestión Clínica</span>
+    </div>
+
+    <span class="spacer"></span>
+
+    <!-- Indicador de Rol y Usuario -->
+    <div class="user-info" [matMenuTriggerFor]="userMenu">
+      <div class="user-avatar">
+        <mat-icon>account_circle</mat-icon>
+      </div>
+      <div class="user-details">
+        <span class="user-name">{{ supabase.currentUser()?.full_name || 'Personal Clínico' }}</span>
+        <span class="user-role">{{ supabase.currentRole() || 'ADMIN' }}</span>
+      </div>
+      <mat-icon>expand_more</mat-icon>
+    </div>
+
+    <mat-menu #userMenu="matMenu" xPosition="before">
+      <button mat-menu-item routerLink="/settings">
+        <mat-icon>manage_accounts</mat-icon>
+        <span>Mi Perfil</span>
+      </button>
+      <button mat-menu-item (click)="logout()">
+        <mat-icon color="warn">logout</mat-icon>
+        <span>Cerrar Sesión</span>
+      </button>
+    </mat-menu>
+  </mat-toolbar>
+
+  <!-- Sidebar y Contenido -->
+  <mat-sidenav-container class="sidenav-container">
+    <mat-sidenav [opened]="isSidebarOpen()" mode="side" class="sidebar">
+      <div class="sidebar-header">
+        <span class="nav-title">MÓDULOS PRINCIPALES</span>
+      </div>
+
+      <mat-nav-list class="nav-list">
+        @for (item of navItems; track item.route) {
+          @if (isItemVisible(item)) {
+            <a mat-list-item [routerLink]="item.route" routerLinkActive="active-link" class="nav-item">
+              <mat-icon matListItemIcon class="nav-icon">{{ item.icon }}</mat-icon>
+              <span matListItemTitle class="nav-label">{{ item.label }}</span>
+            </a>
+          }
+        }
+      </mat-nav-list>
+
+      <div class="sidebar-footer">
+        <span class="version-text">BioLab v1.0.0</span>
+        <span class="status-indicator">
+          <span class="dot online"></span> Conectado a Supabase
+        </span>
+      </div>
+    </mat-sidenav>
+
+    <mat-sidenav-content class="main-content">
+      <div class="page-wrapper">
+        <router-outlet></router-outlet>
+      </div>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+</div>

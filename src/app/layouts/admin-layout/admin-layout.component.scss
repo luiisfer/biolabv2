@@ -1,0 +1,184 @@
+.layout-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  z-index: 10;
+  height: 64px;
+
+  .brand-logo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+
+    .brand-icon {
+      font-size: 28px;
+      width: 28px;
+      height: 28px;
+    }
+
+    .brand-name {
+      font-size: 1.25rem;
+      letter-spacing: -0.025em;
+    }
+
+    .brand-tag {
+      font-size: 0.75rem;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+  }
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+
+  .user-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    padding: 0.4rem 0.75rem;
+    border-radius: 8px;
+    transition: background-color 0.2s ease;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .user-avatar mat-icon {
+      font-size: 32px;
+      width: 32px;
+      height: 32px;
+    }
+
+    .user-details {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+
+      .user-name {
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+
+      .user-role {
+        font-size: 0.75rem;
+        opacity: 0.85;
+      }
+    }
+  }
+}
+
+.sidenav-container {
+  flex: 1;
+  background-color: var(--biolab-bg);
+}
+
+.sidebar {
+  width: 260px;
+  background-color: #ffffff;
+  border-right: 1px solid var(--biolab-border);
+  display: flex;
+  flex-direction: column;
+
+  .sidebar-header {
+    padding: 1.25rem 1.25rem 0.5rem;
+
+    .nav-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--biolab-text-muted);
+    }
+  }
+
+  .nav-list {
+    padding: 0.5rem;
+
+    .nav-item {
+      border-radius: 6px;
+      margin-bottom: 0.25rem;
+      color: var(--biolab-text-main);
+      transition: all 0.2s ease;
+
+      .nav-icon {
+        color: var(--biolab-text-muted);
+      }
+
+      .nav-label {
+        font-size: 0.875rem;
+        font-weight: 500;
+      }
+
+      &:hover {
+        background-color: #f1f5f9;
+        .nav-icon {
+          color: var(--biolab-primary);
+        }
+      }
+
+      &.active-link {
+        background-color: var(--biolab-primary-light);
+        color: var(--biolab-primary-dark);
+        font-weight: 600;
+
+        .nav-icon {
+          color: var(--biolab-primary);
+        }
+      }
+    }
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 1rem 1.25rem;
+    border-top: 1px solid var(--biolab-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+
+    .version-text {
+      font-size: 0.75rem;
+      color: var(--biolab-text-muted);
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      color: #059669;
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #10b981;
+      }
+    }
+  }
+}
+
+.main-content {
+  background-color: var(--biolab-bg);
+  overflow-y: auto;
+
+  .page-wrapper {
+    padding: 1.5rem;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+}
