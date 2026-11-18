@@ -2,11 +2,19 @@ import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './layouts/admin-layout/admin-layout.component';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { LoginComponent } from './features/auth/login/login.component';
+import { PatientListComponent } from './features/patients/patient-list/patient-list.component';
+import { PatientDetailComponent } from './features/patients/patient-detail/patient-detail.component';
+import { UserListComponent } from './features/users/user-list/user-list.component';
+import { authGuard } from './core/guards/auth.guard';
+import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
+  // Rutas protegidas bajo el Layout Administrativo
   {
     path: '',
     component: AdminLayoutComponent,
+    canActivate: [authGuard],
     children: [
       {
         path: '',
@@ -16,9 +24,31 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         component: DashboardComponent
+      },
+      // Módulo de Pacientes
+      {
+        path: 'patients',
+        component: PatientListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
+      },
+      {
+        path: 'patients/:id',
+        component: PatientDetailComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
+      },
+      // Módulo de Usuarios (Personal Clínico)
+      {
+        path: 'users',
+        component: UserListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] }
       }
     ]
   },
+
+  // Rutas públicas de Autenticación
   {
     path: 'auth',
     component: AuthLayoutComponent,
@@ -27,9 +57,15 @@ export const routes: Routes = [
         path: '',
         redirectTo: 'login',
         pathMatch: 'full'
+      },
+      {
+        path: 'login',
+        component: LoginComponent
       }
     ]
   },
+
+  // Ruta por defecto para cualquier URL no encontrada
   {
     path: '**',
     redirectTo: 'dashboard'

@@ -49,6 +49,7 @@ export class AdminLayoutComponent {
     { label: 'Perfiles', icon: 'view_list', route: '/profiles', roles: ['ADMIN', 'RECEPCIONISTA'] },
     { label: 'Pagos y Cobros', icon: 'payments', route: '/payments', roles: ['ADMIN', 'RECEPCIONISTA'] },
     { label: 'Gastos Operativos', icon: 'account_balance_wallet', route: '/expenses', roles: ['ADMIN'] },
+    { label: 'Usuarios y Roles', icon: 'manage_accounts', route: '/users', roles: ['ADMIN'] },
     { label: 'Reportes', icon: 'assessment', route: '/reports', roles: ['ADMIN'] },
     { label: 'Configuración', icon: 'settings', route: '/settings', roles: ['ADMIN'] }
   ];
