@@ -86,7 +86,7 @@ export class OrderService {
         .select(`
           *,
           patient:patients(*),
-          creator:user_profiles(id, full_name, role),
+          creator:user_profiles!created_by(id, full_name, role),
           items:order_items(*),
           tests:order_tests(
             id, status,
@@ -163,16 +163,16 @@ export class OrderService {
         .select(`
           *,
           patient:patients(*),
-          creator:user_profiles(id, full_name, email, role),
+          creator:user_profiles!created_by(id, full_name, email, role),
           items:order_items(*),
           tests:order_tests(
             *,
             study:studies(*),
-            validator:user_profiles(full_name, license_number)
+            validator:user_profiles!order_tests_validated_by_fkey(full_name, license_number)
           ),
           payments:payments(
             *,
-            receiver:user_profiles(full_name)
+            receiver:user_profiles!received_by(full_name)
           )
         `)
         .eq('id', orderId)
