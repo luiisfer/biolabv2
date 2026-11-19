@@ -115,13 +115,27 @@ export class PatientService {
    */
   async getNextPatientCode(): Promise<string> {
     try {
-      const { data, error } = await this.supabase.client.rpc('generate_patient_code');
-      if (error || !data) {
-        return `PAC-${Math.floor(100000 + Math.random() * 900000)}`;
+      const { data, error } = await this.supabase.client
+        .from('patients')
+        .select('code')
+        .order('code', { ascending: false })
+        .limit(1);
+
+      if (!error && data && data.length > 0) {
+        const lastCode = data[0].code;
+        const numPart = lastCode.replace(/\D/g, '');
+        if (numPart) {
+          const nextNum = parseInt(numPart, 10) + 1;
+          return `PAC-${nextNum.toString().padStart(6, '0')}`;
+        }
       }
-      return data as string;
+
+      const { data: rpcData } = await this.supabase.client.rpc('generate_patient_code');
+      if (rpcData) return rpcData as string;
+
+      return 'PAC-000001';
     } catch {
-      return `PAC-${Math.floor(100000 + Math.random() * 900000)}`;
+      return 'PAC-000001';
     }
   }
 

@@ -61,11 +61,29 @@ export class StudyService {
 
   async getNextStudyCode(): Promise<string> {
     try {
-      const { data, error } = await this.supabase.client.rpc('generate_study_code');
-      if (error || !data) return `EST-${Math.floor(1000 + Math.random() * 9000)}`;
-      return data as string;
+      // 1. Consultar el código más alto existente en la base de datos
+      const { data, error } = await this.supabase.client
+        .from('studies')
+        .select('code')
+        .order('code', { ascending: false })
+        .limit(1);
+
+      if (!error && data && data.length > 0) {
+        const lastCode = data[0].code;
+        const numPart = lastCode.replace(/\D/g, '');
+        if (numPart) {
+          const nextNum = parseInt(numPart, 10) + 1;
+          return `EST-${nextNum.toString().padStart(4, '0')}`;
+        }
+      }
+
+      // 2. Fallback a RPC
+      const { data: rpcData } = await this.supabase.client.rpc('generate_study_code');
+      if (rpcData) return rpcData as string;
+
+      return 'EST-0017';
     } catch {
-      return `EST-${Math.floor(1000 + Math.random() * 9000)}`;
+      return 'EST-0017';
     }
   }
 
@@ -244,11 +262,29 @@ export class StudyService {
 
   async getNextProfileCode(): Promise<string> {
     try {
-      const { data, error } = await this.supabase.client.rpc('generate_profile_code');
-      if (error || !data) return `PERF-${Math.floor(1000 + Math.random() * 9000)}`;
-      return data as string;
+      // 1. Consultar el código más alto existente en la base de datos
+      const { data, error } = await this.supabase.client
+        .from('study_profiles')
+        .select('code')
+        .order('code', { ascending: false })
+        .limit(1);
+
+      if (!error && data && data.length > 0) {
+        const lastCode = data[0].code;
+        const numPart = lastCode.replace(/\D/g, '');
+        if (numPart) {
+          const nextNum = parseInt(numPart, 10) + 1;
+          return `PERF-${nextNum.toString().padStart(4, '0')}`;
+        }
+      }
+
+      // 2. Fallback a RPC
+      const { data: rpcData } = await this.supabase.client.rpc('generate_profile_code');
+      if (rpcData) return rpcData as string;
+
+      return 'PERF-0005';
     } catch {
-      return `PERF-${Math.floor(1000 + Math.random() * 9000)}`;
+      return 'PERF-0005';
     }
   }
 
