@@ -8,6 +8,9 @@ import { PatientDetailComponent } from './features/patients/patient-detail/patie
 import { UserListComponent } from './features/users/user-list/user-list.component';
 import { StudyListComponent } from './features/studies/study-list/study-list.component';
 import { ProfileListComponent } from './features/profiles/profile-list/profile-list.component';
+import { OrderListComponent } from './features/orders/order-list/order-list.component';
+import { OrderCreateComponent } from './features/orders/order-create/order-create.component';
+import { OrderDetailComponent } from './features/orders/order-detail/order-detail.component';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
@@ -39,6 +42,25 @@ export const routes: Routes = [
         component: PatientDetailComponent,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
+      },
+      // Módulo de Órdenes Clínicas
+      {
+        path: 'orders',
+        component: OrderListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA', 'TECNICO'] }
+      },
+      {
+        path: 'orders/new',
+        component: OrderCreateComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
+      },
+      {
+        path: 'orders/:id',
+        component: OrderDetailComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA', 'TECNICO'] }
       },
       // Módulo de Estudios Clínicos
       {

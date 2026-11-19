@@ -2,6 +2,7 @@ import { Patient } from './patient.model';
 import { UserProfile } from './user.model';
 import { Study, StudyProfile } from './study.model';
 import { ClinicalResult } from './result.model';
+import { Payment } from './payment.model';
 
 export type PaymentStatus = 'PENDIENTE' | 'PARCIAL' | 'PAGADO';
 export type TestStatus = 'PENDIENTE' | 'EN_PROCESO' | 'BORRADOR' | 'COMPLETADO' | 'VALIDADO' | 'ENTREGADO';
@@ -28,6 +29,7 @@ export interface Order {
   creator?: UserProfile;
   items?: OrderItem[];
   tests?: OrderTest[];
+  payments?: Payment[];
 }
 
 export interface OrderItem {
