@@ -11,6 +11,8 @@ import { ProfileListComponent } from './features/profiles/profile-list/profile-l
 import { OrderListComponent } from './features/orders/order-list/order-list.component';
 import { OrderCreateComponent } from './features/orders/order-create/order-create.component';
 import { OrderDetailComponent } from './features/orders/order-detail/order-detail.component';
+import { PaymentListComponent } from './features/payments/payment-list/payment-list.component';
+import { ExpenseListComponent } from './features/expenses/expense-list/expense-list.component';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
@@ -80,6 +82,20 @@ export const routes: Routes = [
       {
         path: 'users',
         component: UserListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] }
+      },
+      // Módulo de Pagos y Cuentas por Cobrar
+      {
+        path: 'payments',
+        component: PaymentListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
+      },
+      // Módulo de Gastos Operativos
+      {
+        path: 'expenses',
+        component: ExpenseListComponent,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN'] }
       }
