@@ -37,7 +37,59 @@ export class ResultService {
    * Identificar automáticamente el rango de referencia que corresponde a la edad y sexo del paciente
    */
   matchReferenceRange(param: StudyParameter, patientAge: number, patientGender: string): ReferenceRange | null {
-    if (!param.reference_ranges || param.reference_ranges.length === 0) return null;
+    const isUrico = param.code === 'AC_URICO' || param.name?.toLowerCase().includes('úrico') || param.name?.toLowerCase().includes('urico');
+
+    if (!param.reference_ranges || param.reference_ranges.length === 0) {
+      if (isUrico) {
+        if (patientAge < 18) {
+          return {
+            id: 'rr-urico-ninos',
+            parameter_id: param.id,
+            gender: 'AMBOS',
+            age_min_years: 0,
+            age_max_years: 17,
+            min_value: 2.00,
+            max_value: 5.50,
+            critical_low: 1.99,
+            critical_high: 5.51,
+            unit: 'mg/dL',
+            condition_notes: 'Niños (sangre) - Rango habitual: 2.0 – 5.5 mg/dL | Hiperuricemia: > 5.5 mg/dL | Hipouricemia: < 2.0 mg/dL',
+            is_active: true
+          };
+        } else if (patientGender === 'F') {
+          return {
+            id: 'rr-urico-mujeres',
+            parameter_id: param.id,
+            gender: 'F',
+            age_min_years: 18,
+            age_max_years: 120,
+            min_value: 2.40,
+            max_value: 6.00,
+            critical_low: 2.00,
+            critical_high: 6.01,
+            unit: 'mg/dL',
+            condition_notes: 'Mujeres adultas (sangre) - Rango habitual: 2.4 – 6.0 mg/dL | Hiperuricemia: > 6.0 mg/dL | Hipouricemia: ≤ 2.0 mg/dL',
+            is_active: true
+          };
+        } else {
+          return {
+            id: 'rr-urico-hombres',
+            parameter_id: param.id,
+            gender: 'M',
+            age_min_years: 18,
+            age_max_years: 120,
+            min_value: 3.40,
+            max_value: 7.00,
+            critical_low: 2.00,
+            critical_high: 7.01,
+            unit: 'mg/dL',
+            condition_notes: 'Hombres adultos (sangre) - Rango habitual: 3.4 – 7.0 mg/dL | Hiperuricemia: > 7.0 mg/dL | Hipouricemia: ≤ 2.0 mg/dL',
+            is_active: true
+          };
+        }
+      }
+      return null;
+    }
 
     // 1. Filtrar por sexo y edad
     const matched = param.reference_ranges.find(r => {
@@ -50,6 +102,134 @@ export class ResultService {
 
     // 2. Si no hubo coincidencia exacta de edad, buscar rango general para el sexo o ambos
     return param.reference_ranges.find(r => (r.gender === 'AMBOS' || r.gender === patientGender) && r.is_active) || null;
+  }
+
+  /**
+   * Obtiene la interpretación diagnóstica completa y detallada (ej. Hiperuricemia, Hipouricemia, Rango habitual)
+   */
+  getInterpretationInfo(
+    value: any,
+    param: StudyParameter,
+    range?: ReferenceRange | null,
+    patientAge: number = 25,
+    patientGender: string = 'AMBOS'
+  ): {
+    indicator: ResultIndicator;
+    label: string;
+    rangeText: string;
+    groupName: string;
+    lowThreshold?: number;
+    highThreshold?: number;
+  } {
+    const isUrico = param.code === 'AC_URICO' || param.name?.toLowerCase().includes('úrico') || param.name?.toLowerCase().includes('urico');
+
+    let groupName = 'Población General';
+    let rangeText = 'Valores de referencia';
+    let lowThreshold: number | undefined;
+    let highThreshold: number | undefined;
+
+    if (isUrico) {
+      if (patientAge < 18) {
+        groupName = 'Niños (sangre)';
+        rangeText = '2,0 – 5,5 mg/dL';
+        lowThreshold = 2.0;
+        highThreshold = 5.5;
+      } else if (patientGender === 'F') {
+        groupName = 'Mujeres adultas (sangre)';
+        rangeText = '2,4 – 6,0 mg/dL';
+        lowThreshold = 2.0;
+        highThreshold = 6.0;
+      } else {
+        groupName = 'Hombres adultos (sangre)';
+        rangeText = '3,4 – 7,0 mg/dL';
+        lowThreshold = 2.0;
+        highThreshold = 7.0;
+      }
+    } else if (range) {
+      const gStr = range.gender === 'M' ? 'Hombres' : (range.gender === 'F' ? 'Mujeres' : 'Adultos');
+      groupName = `${gStr} (${range.age_min_years}-${range.age_max_years} años)`;
+      rangeText = range.min_value !== undefined && range.max_value !== undefined
+        ? `${range.min_value} – ${range.max_value} ${range.unit || param.unit || ''}`.trim()
+        : (range.expected_text || 'Rango estándar');
+      lowThreshold = range.critical_low !== null && range.critical_low !== undefined ? Number(range.critical_low) : undefined;
+      highThreshold = range.critical_high !== null && range.critical_high !== undefined ? Number(range.critical_high) : undefined;
+    }
+
+    if (value === null || value === undefined || value === '') {
+      return {
+        indicator: 'NO_APLICA',
+        label: 'Pendiente en laboratorio',
+        rangeText,
+        groupName,
+        lowThreshold,
+        highThreshold
+      };
+    }
+
+    const num = Number(value);
+    if (isNaN(num)) {
+      return {
+        indicator: 'NO_APLICA',
+        label: 'Valor no numérico',
+        rangeText,
+        groupName,
+        lowThreshold,
+        highThreshold
+      };
+    }
+
+    if (isUrico) {
+      if (patientAge < 18) {
+        // Niños (sangre): 2,0 – 5,5 mg/dL | Varía según edad y desarrollo | < 2,0 mg/dL
+        if (num < 2.0) {
+          return { indicator: 'CRITICO', label: 'Hipouricemia (Nivel bajo)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        if (num > 5.5) {
+          return { indicator: 'ALTO', label: 'Hiperuricemia (Nivel alto)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        return { indicator: 'NORMAL', label: 'Rango habitual', rangeText, groupName, lowThreshold, highThreshold };
+      } else if (patientGender === 'F') {
+        // Mujeres adultas (sangre): 2,4 – 6,0 mg/dL | > 6,0 mg/dL | ≤ 2,0 mg/dL
+        if (num <= 2.0) {
+          return { indicator: 'CRITICO', label: 'Hipouricemia (Nivel bajo)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        if (num < 2.4) {
+          return { indicator: 'BAJO', label: 'Hipouricemia (Nivel bajo)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        if (num > 6.0) {
+          return { indicator: 'CRITICO', label: 'Hiperuricemia (Nivel alto)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        return { indicator: 'NORMAL', label: 'Rango habitual', rangeText, groupName, lowThreshold, highThreshold };
+      } else {
+        // Hombres adultos (sangre): 3,4 – 7,0 mg/dL | > 7,0 mg/dL | ≤ 2,0 mg/dL
+        if (num <= 2.0) {
+          return { indicator: 'CRITICO', label: 'Hipouricemia (Nivel bajo)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        if (num < 3.4) {
+          return { indicator: 'BAJO', label: 'Hipouricemia (Nivel bajo)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        if (num > 7.0) {
+          return { indicator: 'CRITICO', label: 'Hiperuricemia (Nivel alto)', rangeText, groupName, lowThreshold, highThreshold };
+        }
+        return { indicator: 'NORMAL', label: 'Rango habitual', rangeText, groupName, lowThreshold, highThreshold };
+      }
+    }
+
+    // Evaluación general
+    const baseInd = this.evaluateIndicator(num, param, range);
+    let label = 'Rango habitual';
+    if (baseInd === 'ALTO') label = 'Nivel Alto';
+    if (baseInd === 'BAJO') label = 'Nivel Bajo';
+    if (baseInd === 'CRITICO') label = 'Nivel Crítico';
+
+    return {
+      indicator: baseInd,
+      label,
+      rangeText,
+      groupName,
+      lowThreshold,
+      highThreshold
+    };
   }
 
   /**
@@ -359,23 +539,45 @@ export class ResultService {
 
       // 2. Insertar valores analíticos en result_values
       if (payload.values && payload.values.length > 0) {
-        const valuesToInsert = payload.values.map(v => ({
-          result_id: targetResultId,
-          parameter_id: v.parameter_id,
-          numeric_value: v.numeric_value !== undefined && v.numeric_value !== null ? Number(v.numeric_value) : null,
-          text_value: v.text_value || null,
-          qualitative_value: v.qualitative_value || null,
-          reference_range_id: v.reference_range_id || null,
-          indicator: v.indicator || 'NORMAL',
-          notes: v.notes || null
-        }));
+        const isValidUuid = (val?: string | null) => !!val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
-        const { error: valErr } = await this.supabase.client
-          .from('result_values')
-          .insert(valuesToInsert);
+        const valuesToInsert = [];
+        for (const v of payload.values) {
+          let paramId = v.parameter_id;
+          if (!isValidUuid(paramId)) {
+            const { data: realParam } = await this.supabase.client
+              .from('study_parameters')
+              .select('id')
+              .eq('code', 'AC_URICO')
+              .limit(1)
+              .maybeSingle();
+            if (realParam?.id) {
+              paramId = realParam.id;
+            }
+          }
 
-        if (valErr) {
-          return { success: false, error: valErr.message };
+          if (isValidUuid(paramId)) {
+            valuesToInsert.push({
+              result_id: targetResultId,
+              parameter_id: paramId,
+              numeric_value: v.numeric_value !== undefined && v.numeric_value !== null ? Number(v.numeric_value) : null,
+              text_value: v.text_value || null,
+              qualitative_value: v.qualitative_value || null,
+              reference_range_id: isValidUuid(v.reference_range_id) ? v.reference_range_id : null,
+              indicator: v.indicator || 'NORMAL',
+              notes: v.notes || null
+            });
+          }
+        }
+
+        if (valuesToInsert.length > 0) {
+          const { error: valErr } = await this.supabase.client
+            .from('result_values')
+            .insert(valuesToInsert);
+
+          if (valErr) {
+            return { success: false, error: valErr.message };
+          }
         }
       }
 

@@ -19,9 +19,28 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PatientService, PatientFinancialSummary } from '../../../core/services/patient.service';
 import { StudyService } from '../../../core/services/study.service';
 import { OrderService } from '../../../core/services/order.service';
-import { Patient, Study, StudyProfile, PaymentMethod, CreateOrderPayload } from '../../../core/models';
+import { ResultService } from '../../../core/services/result.service';
+import { Patient, Study, StudyProfile, PaymentMethod, CreateOrderPayload, ResultIndicator, StudyParameter, ReferenceRange } from '../../../core/models';
 import { PatientFormDialogComponent } from '../../patients/patient-form-dialog/patient-form-dialog.component';
 import { OrderSuccessDialogComponent } from '../order-success-dialog/order-success-dialog.component';
+
+export interface CartStudyParam {
+  id: string;
+  study_id: string;
+  code: string;
+  name: string;
+  data_type: string;
+  unit?: string;
+  reference_ranges?: ReferenceRange[];
+}
+
+export interface CartStudyInfo {
+  studyId: string;
+  studyName: string;
+  studyCode: string;
+  sampleType?: string;
+  parameters: CartStudyParam[];
+}
 
 interface CartItem {
   item_type: 'STUDY' | 'PROFILE';
@@ -33,6 +52,7 @@ interface CartItem {
   total: number;
   studiesCount?: number;
   sample_type?: string;
+  studies: CartStudyInfo[];
 }
 
 @Component({
@@ -280,25 +300,103 @@ interface CartItem {
               <span class="items-badge">{{ cartItems().length }} conceptos</span>
             </div>
 
-            <!-- Listado de Items en la Orden -->
+            <!-- Listado de Items en la Orden y Captura Rápida de Resultados -->
             <div class="cart-items-container">
               @for (item of cartItems(); track item.id; let i = $index) {
-                <div class="cart-item-row">
-                  <div class="item-main">
-                    <div class="item-heading">
-                      <span class="item-type-tag" [ngClass]="item.item_type.toLowerCase()">
-                        {{ item.item_type === 'PROFILE' ? 'Perfil' : 'Estudio' }}
-                      </span>
-                      <strong>{{ item.name }}</strong>
+                <div class="cart-item-card">
+                  <!-- Cabecera del Item -->
+                  <div class="item-header-row">
+                    <div class="item-main-info">
+                      <div class="item-heading">
+                        <span class="item-type-tag" [ngClass]="item.item_type.toLowerCase()">
+                          {{ item.item_type === 'PROFILE' ? 'Perfil' : 'Estudio' }}
+                        </span>
+                        <strong class="item-title">{{ item.name }}</strong>
+                      </div>
+                      <span class="item-code-text">{{ item.code }}</span>
                     </div>
-                    <span class="item-code-text">{{ item.code }}</span>
+
+                    <div class="item-price-actions">
+                      <span class="item-price-tag">Q{{ item.total | number:'1.2-2' }}</span>
+                      <button mat-icon-button color="warn" (click)="removeItemFromCart(i)" matTooltip="Eliminar de la orden">
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </div>
                   </div>
 
-                  <div class="item-price-actions">
-                    <span class="item-price-tag">Q{{ item.total | number:'1.2-2' }}</span>
-                    <button mat-icon-button color="warn" (click)="removeItemFromCart(i)" matTooltip="Eliminar de la orden">
-                      <mat-icon>delete_outline</mat-icon>
-                    </button>
+                  <!-- Captura de Cantidad / Resultado por Estudio -->
+                  <div class="item-studies-capture-area">
+                    @for (studyInfo of item.studies; track studyInfo.studyId) {
+                      <div class="study-capture-block" [class.is-in-profile]="item.item_type === 'PROFILE'">
+                        @if (item.item_type === 'PROFILE') {
+                          <div class="profile-substudy-header">
+                            <mat-icon class="substudy-icon">science</mat-icon>
+                            <span class="substudy-name">{{ studyInfo.studyName }}</span>
+                            <span class="substudy-code">({{ studyInfo.studyCode }})</span>
+                          </div>
+                        }
+
+                        @if (studyInfo.parameters.length > 0) {
+                          <div class="parameters-capture-list">
+                            @for (param of studyInfo.parameters; track param.id) {
+                              @let interp = getParamInterpretation(studyInfo.studyId, param);
+                              <div class="param-entry-box">
+                                <div class="param-top-meta">
+                                  <div class="param-name-group">
+                                    <span class="param-name">{{ param.name }}</span>
+                                    <span class="param-demographic-pill">{{ interp.groupName }}</span>
+                                  </div>
+                                  <span class="param-range-label">
+                                    Rango habitual: <strong>{{ interp.rangeText }}</strong>
+                                  </span>
+                                </div>
+
+                                <div class="param-input-bar">
+                                  <div class="input-measure-field">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      class="measure-input-control"
+                                      [placeholder]="'Cantidad (' + (param.unit || '') + ')'"
+                                      [value]="getParamValue(studyInfo.studyId, param.id)"
+                                      (input)="onParamInput(studyInfo.studyId, param, $event)"
+                                    />
+                                    <span class="measure-unit-tag">{{ param.unit }}</span>
+                                  </div>
+
+                                  <!-- Indicador de Alerta y Nivel -->
+                                  <span class="eval-indicator-pill" [ngClass]="getBadgeClass(interp.indicator)">
+                                    <mat-icon class="eval-icon">{{ getBadgeIcon(interp.indicator) }}</mat-icon>
+                                    <span>{{ interp.label }}</span>
+                                  </span>
+                                </div>
+
+                                <!-- Escala de Referencia -->
+                                <div class="reference-scale-bar">
+                                  <span class="scale-point low" title="Nivel bajo / Hipouricemia">
+                                    <mat-icon>arrow_downward</mat-icon>
+                                    Bajo: ≤ {{ interp.lowThreshold ?? '2.0' }}
+                                  </span>
+                                  <span class="scale-point normal" title="Rango habitual de referencia">
+                                    <mat-icon>check</mat-icon>
+                                    Habitual: {{ interp.rangeText }}
+                                  </span>
+                                  <span class="scale-point high" title="Nivel alto / Hiperuricemia">
+                                    <mat-icon>arrow_upward</mat-icon>
+                                    Alto: > {{ interp.highThreshold ?? '7.0' }}
+                                  </span>
+                                </div>
+                              </div>
+                            }
+                          </div>
+                        } @else {
+                          <div class="empty-param-note">
+                            <mat-icon>pending_actions</mat-icon>
+                            <span>Estudio sin parámetros analíticos individuales registrados.</span>
+                          </div>
+                        }
+                      </div>
+                    }
                   </div>
                 </div>
               }
@@ -433,11 +531,11 @@ interface CartItem {
 
     .main-layout-grid {
       display: grid;
-      grid-template-columns: 1fr 460px;
+      grid-template-columns: 1fr 500px;
       gap: 1.25rem;
       align-items: start;
 
-      @media (max-width: 1100px) {
+      @media (max-width: 1180px) {
         grid-template-columns: 1fr;
       }
     }
@@ -775,57 +873,297 @@ interface CartItem {
       }
 
       .cart-items-container {
-        max-height: 260px;
+        max-height: 460px;
         overflow-y: auto;
         display: flex;
         flex-direction: column;
-        gap: 0.4rem;
+        gap: 0.65rem;
         padding: 0.5rem 0;
 
-        .cart-item-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 0.4rem 0.6rem;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 6px;
+        .cart-item-card {
+          background: #ffffff;
+          border: 1.5px solid #e2e8f0;
+          border-radius: 8px;
+          overflow: hidden;
+          transition: all 0.2s ease;
 
-          .item-main {
+          &:hover {
+            border-color: #cbd5e1;
+          }
+
+          .item-header-row {
             display: flex;
-            flex-direction: column;
-            .item-heading {
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 0.8rem;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+
+            .item-main-info {
+              display: flex;
+              flex-direction: column;
+
+              .item-heading {
+                display: flex;
+                align-items: center;
+                gap: 0.35rem;
+
+                .item-title {
+                  font-size: 0.9rem;
+                  color: var(--biolab-text-main);
+                }
+              }
+
+              .item-code-text {
+                font-size: 0.7rem;
+                color: #0284c7;
+                font-family: monospace;
+                font-weight: 600;
+              }
+            }
+
+            .item-type-tag {
+              font-size: 0.65rem;
+              font-weight: 700;
+              padding: 0.05rem 0.35rem;
+              border-radius: 4px;
+              text-transform: uppercase;
+              &.profile { background: #ede9fe; color: #6d28d9; }
+              &.study { background: #e0f2fe; color: #0369a1; }
+            }
+
+            .item-price-actions {
               display: flex;
               align-items: center;
               gap: 0.35rem;
-              strong { font-size: 0.85rem; color: var(--biolab-text-main); }
-            }
-            .item-code-text {
-              font-size: 0.7rem;
-              color: var(--biolab-text-muted);
-              font-family: monospace;
+
+              .item-price-tag {
+                font-size: 0.95rem;
+                font-weight: 700;
+                color: #047857;
+              }
             }
           }
 
-          .item-type-tag {
-            font-size: 0.65rem;
-            font-weight: 700;
-            padding: 0.05rem 0.3rem;
-            border-radius: 3px;
-            text-transform: uppercase;
-            &.profile { background: #ede9fe; color: #6d28d9; }
-            &.study { background: #e0f2fe; color: #0369a1; }
+          .item-studies-capture-area {
+            padding: 0.6rem 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+            background: #ffffff;
           }
 
-          .item-price-actions {
+          .study-capture-block {
+            &.is-in-profile {
+              border-left: 3px solid #0284c7;
+              padding-left: 0.6rem;
+              margin-bottom: 0.35rem;
+            }
+
+            .profile-substudy-header {
+              display: flex;
+              align-items: center;
+              gap: 0.35rem;
+              margin-bottom: 0.35rem;
+
+              .substudy-icon {
+                font-size: 15px;
+                width: 15px;
+                height: 15px;
+                color: #0284c7;
+              }
+
+              .substudy-name {
+                font-size: 0.8rem;
+                font-weight: 700;
+                color: var(--biolab-text-main);
+              }
+
+              .substudy-code {
+                font-size: 0.685rem;
+                font-family: monospace;
+                color: var(--biolab-text-muted);
+              }
+            }
+          }
+
+          .param-entry-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 0.5rem 0.65rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+
+            .param-top-meta {
+              display: flex;
+              justify-content: space-between;
+              align-items: baseline;
+              flex-wrap: wrap;
+              gap: 0.25rem;
+
+              .param-name-group {
+                display: flex;
+                align-items: center;
+                gap: 0.35rem;
+
+                .param-name {
+                  font-size: 0.825rem;
+                  font-weight: 700;
+                  color: var(--biolab-text-main);
+                }
+
+                .param-demographic-pill {
+                  font-size: 0.65rem;
+                  font-weight: 600;
+                  background: #e0f2fe;
+                  color: #0369a1;
+                  padding: 0.05rem 0.35rem;
+                  border-radius: 4px;
+                }
+              }
+
+              .param-range-label {
+                font-size: 0.725rem;
+                color: #475569;
+              }
+            }
+
+            .param-input-bar {
+              display: flex;
+              align-items: center;
+              gap: 0.45rem;
+
+              .input-measure-field {
+                display: flex;
+                align-items: center;
+                background: #ffffff;
+                border: 1.5px solid #cbd5e1;
+                border-radius: 6px;
+                overflow: hidden;
+                flex: 1 1 150px;
+                height: 35px;
+                transition: border-color 0.2s;
+
+                &:focus-within {
+                  border-color: #0284c7;
+                  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+                }
+
+                .measure-input-control {
+                  width: 100%;
+                  height: 100%;
+                  border: none;
+                  outline: none;
+                  padding: 0 0.5rem;
+                  font-size: 0.875rem;
+                  font-weight: 700;
+                  color: var(--biolab-text-main);
+                }
+
+                .measure-unit-tag {
+                  padding: 0 0.45rem;
+                  background: #f1f5f9;
+                  color: #475569;
+                  font-size: 0.725rem;
+                  font-weight: 600;
+                  height: 100%;
+                  display: flex;
+                  align-items: center;
+                  border-left: 1px solid #e2e8f0;
+                  white-space: nowrap;
+                }
+              }
+
+              .eval-indicator-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.25rem;
+                padding: 0.2rem 0.5rem;
+                border-radius: 6px;
+                font-size: 0.725rem;
+                font-weight: 700;
+                white-space: nowrap;
+                flex-shrink: 0;
+
+                .eval-icon {
+                  font-size: 14px;
+                  width: 14px;
+                  height: 14px;
+                }
+
+                &.badge-normal {
+                  background: #dcfce7;
+                  color: #15803d;
+                  border: 1px solid #bbf7d0;
+                }
+
+                &.badge-alto {
+                  background: #fef3c7;
+                  color: #b45309;
+                  border: 1px solid #fde68a;
+                }
+
+                &.badge-bajo {
+                  background: #e0f2fe;
+                  color: #0369a1;
+                  border: 1px solid #bae6fd;
+                }
+
+                &.badge-critico {
+                  background: #fee2e2;
+                  color: #dc2626;
+                  border: 1px solid #fecaca;
+                }
+
+                &.badge-pending {
+                  background: #f1f5f9;
+                  color: #64748b;
+                  border: 1px solid #e2e8f0;
+                }
+              }
+            }
+
+            .reference-scale-bar {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              padding-top: 0.25rem;
+              border-top: 1px dashed #e2e8f0;
+              font-size: 0.675rem;
+
+              .scale-point {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.15rem;
+
+                mat-icon {
+                  font-size: 11px;
+                  width: 11px;
+                  height: 11px;
+                }
+
+                &.low { color: #0369a1; }
+                &.normal { color: #15803d; font-weight: 600; }
+                &.high { color: #b45309; }
+              }
+            }
+          }
+
+          .empty-param-note {
             display: flex;
             align-items: center;
-            gap: 0.25rem;
+            gap: 0.35rem;
+            font-size: 0.725rem;
+            color: var(--biolab-text-muted);
+            font-style: italic;
+            padding: 0.2rem 0;
 
-            .item-price-tag {
-              font-size: 0.9rem;
-              font-weight: 700;
-              color: #047857;
+            mat-icon {
+              font-size: 14px;
+              width: 14px;
+              height: 14px;
             }
           }
         }
@@ -989,6 +1327,7 @@ export class OrderCreateComponent implements OnInit {
   private patientService = inject(PatientService);
   private studyService = inject(StudyService);
   private orderService = inject(OrderService);
+  private resultService = inject(ResultService);
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
   private route = inject(ActivatedRoute);
@@ -1006,8 +1345,9 @@ export class OrderCreateComponent implements OnInit {
   readonly allProfiles = signal<StudyProfile[]>([]);
   readonly catalogSearchControl = new FormControl('');
 
-  // Carrito de la Orden
+  // Carrito de la Orden y Valores Ingresados
   readonly cartItems = signal<CartItem[]>([]);
+  readonly enteredValues = signal<Map<string, any>>(new Map());
   readonly globalDiscountControl = new FormControl<number>(0);
   readonly initialPaymentAmountControl = new FormControl<number>(0);
   readonly initialPaymentMethodControl = new FormControl<PaymentMethod>('EFECTIVO');
@@ -1019,6 +1359,11 @@ export class OrderCreateComponent implements OnInit {
   // ===========================================================================
   // CÁLCULOS REACTIVOS CON SIGNALS
   // ===========================================================================
+  readonly patientAge = computed(() => {
+    const p = this.selectedPatient();
+    return p ? this.resultService.calculateAge(p.birth_date) : 25;
+  });
+
   readonly cartSubtotal = computed(() => {
     return this.cartItems().reduce((acc, it) => acc + Number(it.total || 0), 0);
   });
@@ -1160,6 +1505,7 @@ export class OrderCreateComponent implements OnInit {
     this.selectedPatient.set(null);
     this.patientFinancial.set(null);
     this.cartItems.set([]);
+    this.enteredValues.set(new Map());
   }
 
   openNewPatientModal(): void {
@@ -1191,7 +1537,16 @@ export class OrderCreateComponent implements OnInit {
       price: Number(study.individual_price),
       discount: 0,
       total: Number(study.individual_price),
-      sample_type: study.sample_type
+      sample_type: study.sample_type,
+      studies: [
+        {
+          studyId: study.id,
+          studyName: study.name,
+          studyCode: study.code,
+          sampleType: study.sample_type,
+          parameters: (study.parameters || []) as CartStudyParam[]
+        }
+      ]
     };
 
     this.cartItems.update(items => [...items, newItem]);
@@ -1202,6 +1557,14 @@ export class OrderCreateComponent implements OnInit {
 
     const chargedPrice = Number(profile.calculated_price || profile.special_price || 0);
 
+    const studiesInfo: CartStudyInfo[] = (profile.studies || []).map(s => ({
+      studyId: s.id,
+      studyName: s.name,
+      studyCode: s.code,
+      sampleType: s.sample_type,
+      parameters: (s.parameters || []) as CartStudyParam[]
+    }));
+
     const newItem: CartItem = {
       item_type: 'PROFILE',
       id: profile.id,
@@ -1210,14 +1573,82 @@ export class OrderCreateComponent implements OnInit {
       price: chargedPrice,
       discount: 0,
       total: chargedPrice,
-      studiesCount: profile.studies?.length || 0
+      studiesCount: profile.studies?.length || 0,
+      studies: studiesInfo
     };
 
     this.cartItems.update(items => [...items, newItem]);
   }
 
   removeItemFromCart(index: number): void {
+    const itemToRemove = this.cartItems()[index];
+    if (itemToRemove) {
+      const newMap = new Map(this.enteredValues());
+      for (const st of itemToRemove.studies) {
+        for (const pr of st.parameters) {
+          newMap.delete(`${st.studyId}_${pr.id}`);
+        }
+      }
+      this.enteredValues.set(newMap);
+    }
     this.cartItems.update(items => items.filter((_, i) => i !== index));
+  }
+
+  onParamInput(studyId: string, param: CartStudyParam, event: any): void {
+    const rawVal = event.target.value;
+    const newMap = new Map(this.enteredValues());
+    const key = `${studyId}_${param.id}`;
+    if (rawVal === '' || rawVal === null || rawVal === undefined) {
+      newMap.delete(key);
+    } else {
+      newMap.set(key, rawVal);
+    }
+    this.enteredValues.set(newMap);
+  }
+
+  getParamValue(studyId: string, paramId: string): any {
+    return this.enteredValues().get(`${studyId}_${paramId}`) ?? '';
+  }
+
+  getParamInterpretation(studyId: string, param: CartStudyParam) {
+    const patient = this.selectedPatient();
+    const age = this.patientAge();
+    const gender = patient?.gender || 'AMBOS';
+    const matchedRange = this.resultService.matchReferenceRange(param as any, age, gender);
+    const val = this.getParamValue(studyId, param.id);
+    return this.resultService.getInterpretationInfo(val, param as any, matchedRange, age, gender);
+  }
+
+  getBadgeClass(indicator: ResultIndicator): string {
+    switch (indicator) {
+      case 'NORMAL': return 'badge-normal';
+      case 'ALTO': return 'badge-alto';
+      case 'BAJO': return 'badge-bajo';
+      case 'CRITICO': return 'badge-critico';
+      default: return 'badge-pending';
+    }
+  }
+
+  getBadgeIcon(indicator: ResultIndicator): string {
+    switch (indicator) {
+      case 'NORMAL': return 'check_circle';
+      case 'ALTO': return 'arrow_upward';
+      case 'BAJO': return 'arrow_downward';
+      case 'CRITICO': return 'warning';
+      default: return 'hourglass_empty';
+    }
+  }
+
+  findParameter(studyId: string, paramId: string): CartStudyParam | null {
+    for (const item of this.cartItems()) {
+      for (const st of item.studies) {
+        if (st.studyId === studyId) {
+          const found = st.parameters.find(p => p.id === paramId);
+          if (found) return found;
+        }
+      }
+    }
+    return null;
   }
 
   async submitOrder(): Promise<void> {
@@ -1247,9 +1678,51 @@ export class OrderCreateComponent implements OnInit {
 
     const result = await this.orderService.createOrder(payload, initialPay);
 
-    this.isCreatingOrder.set(false);
-
     if (result.success && result.data) {
+      // Guardar resultados / cantidades ingresadas para cada estudio de la orden
+      const tests = result.data.tests || [];
+      for (const test of tests) {
+        const valuesForTest: any[] = [];
+
+        for (const [key, rawVal] of this.enteredValues().entries()) {
+          if (key.startsWith(test.study_id + '_') && rawVal !== '' && rawVal !== null && rawVal !== undefined) {
+            const paramId = key.substring(test.study_id.length + 1);
+            const param = this.findParameter(test.study_id, paramId);
+            const numVal = Number(rawVal);
+            const interp = param ? this.resultService.getInterpretationInfo(
+              numVal,
+              param as any,
+              null,
+              this.patientAge(),
+              patient.gender
+            ) : null;
+
+            valuesForTest.push({
+              parameter_id: paramId,
+              numeric_value: !isNaN(numVal) ? numVal : null,
+              text_value: isNaN(numVal) ? String(rawVal) : null,
+              indicator: interp?.indicator || 'NORMAL',
+              notes: interp ? interp.label : null
+            });
+          }
+        }
+
+        if (valuesForTest.length > 0) {
+          try {
+            await this.resultService.saveResult({
+              order_test_id: test.id,
+              status: 'COMPLETADO',
+              technician_notes: 'Resultado capturado durante recepción/generación de orden',
+              values: valuesForTest
+            });
+          } catch (resErr) {
+            console.warn('Error guardando resultado preliminar para test:', test.id, resErr);
+          }
+        }
+      }
+
+      this.isCreatingOrder.set(false);
+
       // Abrir modal de éxito y descarga/impresión inmediata de PDF
       const dialogRef = this.dialog.open(OrderSuccessDialogComponent, {
         width: '520px',
@@ -1261,6 +1734,7 @@ export class OrderCreateComponent implements OnInit {
         if (action === 'new') {
           // Limpiar para nueva orden
           this.cartItems.set([]);
+          this.enteredValues.set(new Map());
           this.globalDiscountControl.setValue(0);
           this.initialPaymentAmountControl.setValue(0);
           this.orderNotesControl.setValue('');
@@ -1269,6 +1743,7 @@ export class OrderCreateComponent implements OnInit {
         }
       });
     } else {
+      this.isCreatingOrder.set(false);
       this.snackBar.open(`Error creando orden: ${result.error}`, 'Cerrar', { duration: 5000 });
     }
   }

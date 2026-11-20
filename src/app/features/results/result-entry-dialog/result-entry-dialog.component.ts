@@ -29,6 +29,9 @@ interface ParameterRowState {
   parameter: StudyParameter;
   matchedRange: ReferenceRange | null;
   currentIndicator: ResultIndicator;
+  interpretationLabel: string;
+  rangeText: string;
+  groupName: string;
 }
 
 @Component({
@@ -182,25 +185,18 @@ interface ParameterRowState {
 
                     <!-- Rango de Referencia Encontrado -->
                     <td>
-                      @if (row.matchedRange) {
-                        <div class="range-cell">
-                          @if (row.matchedRange.min_value !== null && row.matchedRange.min_value !== undefined && row.matchedRange.max_value !== null && row.matchedRange.max_value !== undefined) {
-                            <span class="range-text">{{ row.matchedRange.min_value }} - {{ row.matchedRange.max_value }}</span>
-                          } @else if (row.matchedRange.expected_text) {
-                            <span class="range-text">{{ row.matchedRange.expected_text }}</span>
-                          } @else {
-                            <span class="range-text text-muted">No especificado</span>
-                          }
-                        </div>
-                      } @else {
-                        <span class="range-text text-muted">Sin rango</span>
-                      }
+                      <div class="range-cell">
+                        <span class="range-text">{{ row.rangeText }}</span>
+                        @if (row.groupName) {
+                          <span class="group-subtext">{{ row.groupName }}</span>
+                        }
+                      </div>
                     </td>
 
                     <!-- Indicador de Alerta -->
                     <td>
                       <span class="indicator-badge" [ngClass]="getIndicatorClass(row.currentIndicator)">
-                        {{ row.currentIndicator }}
+                        {{ row.interpretationLabel || row.currentIndicator }}
                       </span>
                     </td>
                   </tr>
@@ -442,9 +438,17 @@ interface ParameterRowState {
     }
 
     .range-cell {
+      display: flex;
+      flex-direction: column;
       font-size: 0.825rem;
       color: var(--biolab-text-main);
       font-weight: 500;
+
+      .group-subtext {
+        font-size: 0.685rem;
+        color: var(--biolab-text-muted);
+        font-weight: 400;
+      }
     }
 
     .text-muted { color: var(--biolab-text-muted); }
@@ -587,12 +591,15 @@ export class ResultEntryDialogComponent implements OnInit {
       const rows: ParameterRowState[] = params.map(param => {
         const matchedRange = this.resultService.matchReferenceRange(param, age, p?.gender || 'AMBOS');
         const initialVal = this.valuesMap.get(param.id) || '';
-        const initialInd = this.resultService.evaluateIndicator(initialVal, param, matchedRange);
+        const info = this.resultService.getInterpretationInfo(initialVal, param, matchedRange, age, p?.gender || 'AMBOS');
 
         return {
           parameter: param,
           matchedRange,
-          currentIndicator: initialInd
+          currentIndicator: info.indicator,
+          interpretationLabel: info.label,
+          rangeText: info.rangeText,
+          groupName: info.groupName
         };
       });
 
@@ -611,19 +618,28 @@ export class ResultEntryDialogComponent implements OnInit {
   onNumericChange(row: ParameterRowState, event: any): void {
     const val = event.target.value !== '' ? Number(event.target.value) : null;
     this.valuesMap.set(row.parameter.id, val);
-    row.currentIndicator = this.resultService.evaluateIndicator(val, row.parameter, row.matchedRange);
+    const p = this.orderTest()?.order?.patient;
+    const info = this.resultService.getInterpretationInfo(val, row.parameter, row.matchedRange, this.patientAge(), p?.gender || 'AMBOS');
+    row.currentIndicator = info.indicator;
+    row.interpretationLabel = info.label;
   }
 
   onSelectChange(row: ParameterRowState, event: any): void {
     const val = event.target.value;
     this.valuesMap.set(row.parameter.id, val);
-    row.currentIndicator = this.resultService.evaluateIndicator(val, row.parameter, row.matchedRange);
+    const p = this.orderTest()?.order?.patient;
+    const info = this.resultService.getInterpretationInfo(val, row.parameter, row.matchedRange, this.patientAge(), p?.gender || 'AMBOS');
+    row.currentIndicator = info.indicator;
+    row.interpretationLabel = info.label;
   }
 
   onTextChange(row: ParameterRowState, event: any): void {
     const val = event.target.value;
     this.valuesMap.set(row.parameter.id, val);
-    row.currentIndicator = this.resultService.evaluateIndicator(val, row.parameter, row.matchedRange);
+    const p = this.orderTest()?.order?.patient;
+    const info = this.resultService.getInterpretationInfo(val, row.parameter, row.matchedRange, this.patientAge(), p?.gender || 'AMBOS');
+    row.currentIndicator = info.indicator;
+    row.interpretationLabel = info.label;
   }
 
   async save(status: ResultStatus): Promise<void> {

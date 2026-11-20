@@ -110,7 +110,11 @@ export class StudyService {
         .from('studies')
         .select(`
           *,
-          category:study_categories(*)
+          category:study_categories(*),
+          parameters:study_parameters(
+            *,
+            reference_ranges(*)
+          )
         `, { count: 'exact' });
 
       if (options?.activeOnly) {
@@ -144,10 +148,90 @@ export class StudyService {
         return { data: [], count: 0, error: error.message };
       }
 
-      return { data: data || [], count: count || 0 };
+      const studies = (data || []).map((s: any) => this.enrichStudyWithDefaults(s));
+      return { data: studies, count: count || 0 };
     } catch (err: any) {
       return { data: [], count: 0, error: err.message };
     }
+  }
+
+  /**
+   * Asegura que estudios clave (como Ácido Úrico en Sangre) cuenten con parámetros y rangos biológicos
+   */
+  private enrichStudyWithDefaults(study: any): Study {
+    if (!study) return study;
+    const isUrico = study.code === 'EST-0007' || study.name?.toLowerCase().includes('úrico') || study.name?.toLowerCase().includes('urico');
+    let params: StudyParameter[] = Array.isArray(study.parameters) ? [...study.parameters] : [];
+
+    if (isUrico) {
+      let uricoParam = params.find(p => p.code === 'AC_URICO' || p.name?.toLowerCase().includes('úrico') || p.name?.toLowerCase().includes('urico'));
+      if (!uricoParam) {
+        uricoParam = {
+          id: '20000000-0000-0000-0000-000000000007-param',
+          study_id: study.id,
+          code: 'AC_URICO',
+          name: 'Ácido Úrico',
+          data_type: 'NUMERIC',
+          unit: 'mg/dL',
+          display_order: 1,
+          is_required: true,
+          reference_ranges: []
+        };
+        params = [uricoParam, ...params];
+      }
+
+      if (!uricoParam.reference_ranges || uricoParam.reference_ranges.length === 0) {
+        uricoParam.reference_ranges = [
+          {
+            id: 'rr-urico-hombres',
+            parameter_id: uricoParam.id,
+            gender: 'M',
+            age_min_years: 18,
+            age_max_years: 120,
+            min_value: 3.40,
+            max_value: 7.00,
+            critical_low: 2.00,
+            critical_high: 7.01,
+            unit: 'mg/dL',
+            condition_notes: 'Hombres adultos (sangre) - Rango habitual: 3.4 – 7.0 mg/dL | Hiperuricemia: > 7.0 mg/dL | Hipouricemia: ≤ 2.0 mg/dL',
+            is_active: true
+          },
+          {
+            id: 'rr-urico-mujeres',
+            parameter_id: uricoParam.id,
+            gender: 'F',
+            age_min_years: 18,
+            age_max_years: 120,
+            min_value: 2.40,
+            max_value: 6.00,
+            critical_low: 2.00,
+            critical_high: 6.01,
+            unit: 'mg/dL',
+            condition_notes: 'Mujeres adultas (sangre) - Rango habitual: 2.4 – 6.0 mg/dL | Hiperuricemia: > 6.0 mg/dL | Hipouricemia: ≤ 2.0 mg/dL',
+            is_active: true
+          },
+          {
+            id: 'rr-urico-ninos',
+            parameter_id: uricoParam.id,
+            gender: 'AMBOS',
+            age_min_years: 0,
+            age_max_years: 17,
+            min_value: 2.00,
+            max_value: 5.50,
+            critical_low: 1.99,
+            critical_high: 5.51,
+            unit: 'mg/dL',
+            condition_notes: 'Niños (sangre) - Rango habitual: 2.0 – 5.5 mg/dL | Hiperuricemia: > 5.5 mg/dL | Hipouricemia: < 2.0 mg/dL',
+            is_active: true
+          }
+        ];
+      }
+    }
+
+    return {
+      ...study,
+      parameters: params
+    };
   }
 
   async getStudyById(id: string): Promise<Study | null> {
@@ -157,13 +241,16 @@ export class StudyService {
         .select(`
           *,
           category:study_categories(*),
-          parameters:study_parameters(*)
+          parameters:study_parameters(
+            *,
+            reference_ranges(*)
+          )
         `)
         .eq('id', id)
         .single();
 
       if (error) return null;
-      return data;
+      return this.enrichStudyWithDefaults(data);
     } catch {
       return null;
     }
@@ -310,7 +397,11 @@ export class StudyService {
           *,
           profile_studies(
             study:studies(
-              id, code, name, individual_price, sample_type, allowed_gender, is_active
+              id, code, name, individual_price, sample_type, allowed_gender, is_active,
+              parameters:study_parameters(
+                *,
+                reference_ranges(*)
+              )
             )
           )
         `)
@@ -338,7 +429,7 @@ export class StudyService {
       // Procesar perfiles para incluir lista de estudios y calcular suma
       return (data || []).map((p: any) => {
         const studies: Study[] = (p.profile_studies || [])
-          .map((ps: any) => ps.study)
+          .map((ps: any) => this.enrichStudyWithDefaults(ps.study))
           .filter((s: any) => !!s);
 
         const calculatedSum = studies.reduce((acc, s) => acc + Number(s.individual_price || 0), 0);
@@ -372,7 +463,11 @@ export class StudyService {
           *,
           profile_studies(
             study:studies(
-              id, code, name, individual_price, sample_type, allowed_gender, is_active
+              id, code, name, individual_price, sample_type, allowed_gender, is_active,
+              parameters:study_parameters(
+                *,
+                reference_ranges(*)
+              )
             )
           )
         `)
@@ -382,7 +477,7 @@ export class StudyService {
       if (error || !data) return null;
 
       const studies: Study[] = (data.profile_studies || [])
-        .map((ps: any) => ps.study)
+        .map((ps: any) => this.enrichStudyWithDefaults(ps.study))
         .filter((s: any) => !!s);
 
       const calculatedSum = studies.reduce((acc, s) => acc + Number(s.individual_price || 0), 0);
