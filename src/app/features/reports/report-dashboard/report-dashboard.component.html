@@ -1,0 +1,522 @@
+<div class="reports-container">
+  <!-- Encabezado del Módulo -->
+  <div class="reports-header">
+    <div class="header-titles">
+      <div class="brand-badge">
+        <mat-icon>assessment</mat-icon>
+        <span>REPORTES GERENCIALES & AUDITORÍA</span>
+      </div>
+      <h1 class="page-title">Módulo de Reportes y Control Operativo</h1>
+      <p class="page-subtitle">
+        Estados financieros consolidados, productividad analítica de laboratorio y bitácora de auditoría.
+      </p>
+    </div>
+  </div>
+
+  <!-- Pestañas Principales -->
+  <mat-tab-group animationDuration="200ms" class="reports-tabs">
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 1: REPORTE FINANCIERO -->
+    <!-- ===================================================================== -->
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">payments</mat-icon>
+        <span>Reporte Financiero & Balance</span>
+      </ng-template>
+
+      <div class="tab-content">
+        <!-- Barra de Filtros y Exportación -->
+        <mat-card class="filter-card">
+          <form [formGroup]="financialForm" (ngSubmit)="loadFinancialReport()" class="filter-form">
+            <div class="inputs-group">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Fecha Desde</mat-label>
+                <input matInput type="date" formControlName="startDate">
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Fecha Hasta</mat-label>
+                <input matInput type="date" formControlName="endDate">
+              </mat-form-field>
+
+              <button mat-flat-button color="primary" type="submit" [disabled]="isFinancialLoading()">
+                <mat-icon>filter_alt</mat-icon>
+                Consultar
+              </button>
+            </div>
+
+            <div class="actions-group">
+              <button
+                type="button"
+                mat-stroked-button
+                (click)="exportFinancialCsv()"
+                [disabled]="!financialData() || isFinancialLoading()">
+                <mat-icon class="text-emerald">table_view</mat-icon>
+                Exportar Excel (CSV)
+              </button>
+
+              <button
+                type="button"
+                mat-stroked-button
+                color="primary"
+                (click)="downloadFinancialPdf()"
+                [disabled]="!financialData() || isFinancialLoading() || isPdfGenerating()">
+                <mat-icon>picture_as_pdf</mat-icon>
+                Descargar PDF Oficial
+              </button>
+            </div>
+          </form>
+
+          @if (isFinancialLoading() || isPdfGenerating()) {
+            <mat-progress-bar mode="indeterminate" class="mt-2"></mat-progress-bar>
+          }
+        </mat-card>
+
+        @if (financialData(); as fin) {
+          <!-- Tarjetas Métricas Financieras -->
+          <div class="metrics-grid">
+            <div class="metric-card bg-emerald-light">
+              <span class="metric-label">Ingresos Totales (Cobros)</span>
+              <strong class="metric-value text-emerald">Q{{ fin.totalIncome | number:'1.2-2' }}</strong>
+              <span class="metric-help">{{ fin.totalTransactions }} cobros registrados</span>
+            </div>
+
+            <div class="metric-card bg-rose-light">
+              <span class="metric-label">Gastos Operativos</span>
+              <strong class="metric-value text-rose">Q{{ fin.totalExpenses | number:'1.2-2' }}</strong>
+              <span class="metric-help">Egresos registrados en caja</span>
+            </div>
+
+            <div class="metric-card" [class.bg-emerald-light]="fin.netProfit >= 0" [class.bg-rose-light]="fin.netProfit < 0">
+              <span class="metric-label">Utilidad Neta del Período</span>
+              <strong class="metric-value" [class.text-emerald]="fin.netProfit >= 0" [class.text-rose]="fin.netProfit < 0">
+                Q{{ fin.netProfit | number:'1.2-2' }}
+              </strong>
+              <span class="metric-help">Margen Operativo: {{ fin.profitMargin | number:'1.1-1' }}%</span>
+            </div>
+
+            <div class="metric-card bg-blue-light">
+              <span class="metric-label">Ticket Promedio por Cobro</span>
+              <strong class="metric-value text-blue">Q{{ fin.averageTicket | number:'1.2-2' }}</strong>
+              <span class="metric-help">Promedio por transacción</span>
+            </div>
+          </div>
+
+          <!-- Desglose por Método de Pago -->
+          <div class="section-card">
+            <h3 class="section-title">
+              <mat-icon>credit_card</mat-icon> Desglose de Ingresos por Método de Pago
+            </h3>
+            <div class="payment-methods-grid">
+              <div class="method-box">
+                <span class="method-title">Efectivo en Caja</span>
+                <strong class="method-amount">Q{{ fin.incomeByMethod.efectivo | number:'1.2-2' }}</strong>
+                <span class="method-pct">
+                  {{ fin.totalIncome > 0 ? ((fin.incomeByMethod.efectivo / fin.totalIncome) * 100 | number:'1.1-1') : 0 }}%
+                </span>
+              </div>
+
+              <div class="method-box">
+                <span class="method-title">Tarjeta (POS / Débito)</span>
+                <strong class="method-amount">Q{{ fin.incomeByMethod.tarjeta | number:'1.2-2' }}</strong>
+                <span class="method-pct">
+                  {{ fin.totalIncome > 0 ? ((fin.incomeByMethod.tarjeta / fin.totalIncome) * 100 | number:'1.1-1') : 0 }}%
+                </span>
+              </div>
+
+              <div class="method-box">
+                <span class="method-title">Transferencias Bancarias</span>
+                <strong class="method-amount">Q{{ fin.incomeByMethod.transferencia | number:'1.2-2' }}</strong>
+                <span class="method-pct">
+                  {{ fin.totalIncome > 0 ? ((fin.incomeByMethod.transferencia / fin.totalIncome) * 100 | number:'1.1-1') : 0 }}%
+                </span>
+              </div>
+
+              <div class="method-box">
+                <span class="method-title">Otros Medios</span>
+                <strong class="method-amount">Q{{ fin.incomeByMethod.otros | number:'1.2-2' }}</strong>
+                <span class="method-pct">
+                  {{ fin.totalIncome > 0 ? ((fin.incomeByMethod.otros / fin.totalIncome) * 100 | number:'1.1-1') : 0 }}%
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabla Balance Diario -->
+          <div class="section-card">
+            <h3 class="section-title">
+              <mat-icon>date_range</mat-icon> Balance Diario de Operaciones
+            </h3>
+
+            <div class="table-responsive">
+              <table mat-table [dataSource]="fin.dailyBreakdown" class="report-table">
+                <!-- Fecha -->
+                <ng-container matColumnDef="date">
+                  <th mat-header-cell *matHeaderCellDef>Fecha</th>
+                  <td mat-cell *matCellDef="let row">
+                    <strong>{{ row.date }}</strong>
+                  </td>
+                </ng-container>
+
+                <!-- Ingresos -->
+                <ng-container matColumnDef="income">
+                  <th mat-header-cell *matHeaderCellDef class="text-right">Ingresos (Cobros)</th>
+                  <td mat-cell *matCellDef="let row" class="text-right text-emerald font-medium">
+                    Q{{ row.income | number:'1.2-2' }}
+                  </td>
+                </ng-container>
+
+                <!-- Gastos -->
+                <ng-container matColumnDef="expenses">
+                  <th mat-header-cell *matHeaderCellDef class="text-right">Gastos Operativos</th>
+                  <td mat-cell *matCellDef="let row" class="text-right text-rose">
+                    Q{{ row.expenses | number:'1.2-2' }}
+                  </td>
+                </ng-container>
+
+                <!-- Utilidad Neta -->
+                <ng-container matColumnDef="netProfit">
+                  <th mat-header-cell *matHeaderCellDef class="text-right">Balance Neto</th>
+                  <td mat-cell *matCellDef="let row" class="text-right font-bold"
+                    [class.text-emerald]="row.netProfit >= 0"
+                    [class.text-rose]="row.netProfit < 0">
+                    Q{{ row.netProfit | number:'1.2-2' }}
+                  </td>
+                </ng-container>
+
+                <!-- Transacciones -->
+                <ng-container matColumnDef="transactions">
+                  <th mat-header-cell *matHeaderCellDef class="text-center">Transacciones</th>
+                  <td mat-cell *matCellDef="let row" class="text-center">
+                    {{ row.transactions }}
+                  </td>
+                </ng-container>
+
+                <tr mat-header-row *matHeaderRowDef="dailyColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: dailyColumns"></tr>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+    </mat-tab>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 2: REPORTE ANALÍTICO -->
+    <!-- ===================================================================== -->
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">biotech</mat-icon>
+        <span>Rendimiento Analítico & Productividad</span>
+      </ng-template>
+
+      <div class="tab-content">
+        <!-- Barra de Filtros y Exportación -->
+        <mat-card class="filter-card">
+          <form [formGroup]="analyticalForm" (ngSubmit)="loadAnalyticalReport()" class="filter-form">
+            <div class="inputs-group">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Fecha Desde</mat-label>
+                <input matInput type="date" formControlName="startDate">
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Fecha Hasta</mat-label>
+                <input matInput type="date" formControlName="endDate">
+              </mat-form-field>
+
+              <button mat-flat-button color="primary" type="submit" [disabled]="isAnalyticalLoading()">
+                <mat-icon>filter_alt</mat-icon>
+                Consultar
+              </button>
+            </div>
+
+            <div class="actions-group">
+              <button
+                type="button"
+                mat-stroked-button
+                (click)="exportAnalyticalCsv()"
+                [disabled]="!analyticalData() || isAnalyticalLoading()">
+                <mat-icon class="text-emerald">table_view</mat-icon>
+                Exportar Excel (CSV)
+              </button>
+
+              <button
+                type="button"
+                mat-stroked-button
+                color="primary"
+                (click)="downloadAnalyticalPdf()"
+                [disabled]="!analyticalData() || isAnalyticalLoading() || isPdfGenerating()">
+                <mat-icon>picture_as_pdf</mat-icon>
+                Descargar PDF Oficial
+              </button>
+            </div>
+          </form>
+
+          @if (isAnalyticalLoading() || isPdfGenerating()) {
+            <mat-progress-bar mode="indeterminate" class="mt-2"></mat-progress-bar>
+          }
+        </mat-card>
+
+        @if (analyticalData(); as ana) {
+          <!-- Tarjetas Métricas de Productividad -->
+          <div class="metrics-grid">
+            <div class="metric-card bg-blue-light">
+              <span class="metric-label">Total Pruebas Analíticas</span>
+              <strong class="metric-value text-blue">{{ ana.totalTests }}</strong>
+              <span class="metric-help">Procesadas en {{ ana.totalOrders }} órdenes</span>
+            </div>
+
+            <div class="metric-card bg-emerald-light">
+              <span class="metric-label">Pruebas Validadas</span>
+              <strong class="metric-value text-emerald">{{ ana.validatedTests }}</strong>
+              <span class="metric-help">Con informe clínico disponible</span>
+            </div>
+
+            <div class="metric-card bg-amber-light">
+              <span class="metric-label">Resultados Anormales</span>
+              <strong class="metric-value text-amber">{{ ana.abnormalCount }}</strong>
+              <span class="metric-help">Valores fuera de rango (Alto / Bajo)</span>
+            </div>
+
+            <div class="metric-card bg-rose-light">
+              <span class="metric-label">Alertas Críticas</span>
+              <strong class="metric-value text-rose">{{ ana.criticalCount }}</strong>
+              <span class="metric-help">Valores de riesgo inminente</span>
+            </div>
+          </div>
+
+          <!-- Dos Columnas: Carga por Área & Top Estudios -->
+          <div class="analytics-two-col">
+            <!-- Carga por Área -->
+            <div class="section-card">
+              <h3 class="section-title">
+                <mat-icon>pie_chart</mat-icon> Carga Analítica por Área
+              </h3>
+              <div class="category-load-list">
+                @for (cat of ana.categoryStats; track cat.categoryId) {
+                  <div class="cat-load-item">
+                    <div class="cat-header">
+                      <span class="cat-name">
+                        <span class="cat-color-dot" [style.background-color]="cat.color"></span>
+                        {{ cat.categoryName }}
+                      </span>
+                      <span class="cat-count">{{ cat.count }} pruebas ({{ cat.percentage }}%)</span>
+                    </div>
+                    <div class="cat-bar-track">
+                      <div class="cat-bar-fill" [style.background-color]="cat.color" [style.width.%]="cat.percentage"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Top Estudios -->
+            <div class="section-card">
+              <h3 class="section-title">
+                <mat-icon>trending_up</mat-icon> Top 10 Estudios de Mayor Demanda
+              </h3>
+
+              <div class="table-responsive">
+                <table mat-table [dataSource]="ana.topStudies" class="report-table">
+                  <!-- Rank -->
+                  <ng-container matColumnDef="rank">
+                    <th mat-header-cell *matHeaderCellDef class="text-center">#</th>
+                    <td mat-cell *matCellDef="let s; let i = index" class="text-center font-bold">
+                      {{ i + 1 }}
+                    </td>
+                  </ng-container>
+
+                  <!-- Código -->
+                  <ng-container matColumnDef="code">
+                    <th mat-header-cell *matHeaderCellDef>Código</th>
+                    <td mat-cell *matCellDef="let s">
+                      <span class="code-badge">{{ s.code }}</span>
+                    </td>
+                  </ng-container>
+
+                  <!-- Nombre -->
+                  <ng-container matColumnDef="name">
+                    <th mat-header-cell *matHeaderCellDef>Estudio</th>
+                    <td mat-cell *matCellDef="let s">
+                      <strong>{{ s.name }}</strong>
+                    </td>
+                  </ng-container>
+
+                  <!-- Categoría -->
+                  <ng-container matColumnDef="category">
+                    <th mat-header-cell *matHeaderCellDef>Área</th>
+                    <td mat-cell *matCellDef="let s">
+                      {{ s.categoryName }}
+                    </td>
+                  </ng-container>
+
+                  <!-- Cantidad -->
+                  <ng-container matColumnDef="count">
+                    <th mat-header-cell *matHeaderCellDef class="text-center">Pruebas</th>
+                    <td mat-cell *matCellDef="let s" class="text-center font-bold">
+                      {{ s.orderCount }}
+                    </td>
+                  </ng-container>
+
+                  <!-- Porcentaje -->
+                  <ng-container matColumnDef="percentage">
+                    <th mat-header-cell *matHeaderCellDef class="text-center">Demanda</th>
+                    <td mat-cell *matCellDef="let s" class="text-center text-blue font-medium">
+                      {{ s.percentage }}%
+                    </td>
+                  </ng-container>
+
+                  <tr mat-header-row *matHeaderRowDef="topStudyColumns"></tr>
+                  <tr mat-row *matRowDef="let row; columns: topStudyColumns"></tr>
+                </table>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </mat-tab>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 3: BITÁCORA DE AUDITORÍA -->
+    <!-- ===================================================================== -->
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">history_edu</mat-icon>
+        <span>Bitácora de Auditoría del Sistema</span>
+      </ng-template>
+
+      <div class="tab-content">
+        <!-- Filtros de Auditoría -->
+        <mat-card class="filter-card">
+          <form [formGroup]="auditForm" (ngSubmit)="loadAuditLogs()" class="filter-form">
+            <div class="inputs-group">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Acción</mat-label>
+                <mat-select formControlName="action">
+                  <mat-option value="ALL">Todas las Acciones</mat-option>
+                  <mat-option value="INSERT">INSERT (Creación)</mat-option>
+                  <mat-option value="UPDATE">UPDATE (Edición)</mat-option>
+                  <mat-option value="VALIDATE">VALIDATE (Validación Médica)</mat-option>
+                  <mat-option value="DELETE">DELETE (Eliminación)</mat-option>
+                  <mat-option value="CANCEL">CANCEL (Anulación)</mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Entidad / Tabla</mat-label>
+                <mat-select formControlName="tableName">
+                  <mat-option value="ALL">Todas las Tablas</mat-option>
+                  <mat-option value="orders">Órdenes (orders)</mat-option>
+                  <mat-option value="payments">Pagos (payments)</mat-option>
+                  <mat-option value="order_tests">Pruebas (order_tests)</mat-option>
+                  <mat-option value="expenses">Gastos (expenses)</mat-option>
+                  <mat-option value="patients">Pacientes (patients)</mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              <button mat-flat-button color="primary" type="submit" [disabled]="isAuditLoading()">
+                <mat-icon>search</mat-icon>
+                Filtrar
+              </button>
+            </div>
+
+            <div class="actions-group">
+              <button
+                type="button"
+                mat-stroked-button
+                (click)="exportAuditCsv()"
+                [disabled]="auditLogs().length === 0 || isAuditLoading()">
+                <mat-icon class="text-emerald">table_view</mat-icon>
+                Exportar Bitácora CSV
+              </button>
+            </div>
+          </form>
+
+          @if (isAuditLoading()) {
+            <mat-progress-bar mode="indeterminate" class="mt-2"></mat-progress-bar>
+          }
+        </mat-card>
+
+        <!-- Tabla de Auditoría -->
+        <div class="section-card">
+          <div class="card-header-flex">
+            <h3 class="section-title">
+              <mat-icon>shield</mat-icon> Registros de Trazabilidad y Seguridad (Últimos {{ auditLogs().length }} eventos)
+            </h3>
+          </div>
+
+          <div class="table-responsive">
+            <table mat-table [dataSource]="auditLogs()" class="report-table">
+              <!-- Fecha / Hora -->
+              <ng-container matColumnDef="performed_at">
+                <th mat-header-cell *matHeaderCellDef>Fecha / Hora</th>
+                <td mat-cell *matCellDef="let log">
+                  {{ formatDateTime(log.performed_at) }}
+                </td>
+              </ng-container>
+
+              <!-- Usuario Responsable -->
+              <ng-container matColumnDef="user">
+                <th mat-header-cell *matHeaderCellDef>Usuario Responsable</th>
+                <td mat-cell *matCellDef="let log">
+                  <div class="user-cell">
+                    <strong>{{ log.user?.full_name || 'Sistema / Trigger' }}</strong>
+                    <span class="user-role-sub">{{ log.user?.role || 'SYSTEM' }}</span>
+                  </div>
+                </td>
+              </ng-container>
+
+              <!-- Acción -->
+              <ng-container matColumnDef="action">
+                <th mat-header-cell *matHeaderCellDef class="text-center">Acción</th>
+                <td mat-cell *matCellDef="let log" class="text-center">
+                  <span class="audit-action-badge" [ngClass]="getActionClass(log.action)">
+                    {{ log.action }}
+                  </span>
+                </td>
+              </ng-container>
+
+              <!-- Tabla / Entidad -->
+              <ng-container matColumnDef="table_name">
+                <th mat-header-cell *matHeaderCellDef>Entidad</th>
+                <td mat-cell *matCellDef="let log">
+                  <strong class="text-slate">{{ log.table_name }}</strong>
+                </td>
+              </ng-container>
+
+              <!-- ID de Registro -->
+              <ng-container matColumnDef="record_id">
+                <th mat-header-cell *matHeaderCellDef>ID Registro</th>
+                <td mat-cell *matCellDef="let log">
+                  <span class="code-badge">{{ log.record_id | slice:0:8 }}...</span>
+                </td>
+              </ng-container>
+
+              <!-- Acciones -->
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef class="text-center">Detalle JSON</th>
+                <td mat-cell *matCellDef="let log" class="text-center">
+                  <button mat-icon-button (click)="openAuditDetail(log)" matTooltip="Ver detalle de payload">
+                    <mat-icon color="primary">visibility</mat-icon>
+                  </button>
+                </td>
+              </ng-container>
+
+              <tr mat-header-row *matHeaderRowDef="auditColumns"></tr>
+              <tr mat-row *matRowDef="let row; columns: auditColumns"></tr>
+            </table>
+
+            @if (auditLogs().length === 0 && !isAuditLoading()) {
+              <div class="empty-state">
+                <mat-icon>info</mat-icon>
+                <p>No se encontraron registros de auditoría para los filtros seleccionados.</p>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

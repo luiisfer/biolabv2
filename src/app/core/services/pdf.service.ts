@@ -4,6 +4,7 @@ import autoTable from 'jspdf-autotable';
 import QRCode from 'qrcode';
 import { Order, Payment, LaboratorySettings, UserProfile } from '../models';
 import { SupabaseService } from './supabase.service';
+import { FinancialReportData, AnalyticalReportData } from './report.service';
 
 @Injectable({
   providedIn: 'root'
@@ -912,6 +913,463 @@ export class PdfService {
     doc.text(`BioLab Clínico  |  Página 1 de 1`, pageWidth - margin, footerY + 2, { align: 'right' });
 
     function signXBox(x: number) { return x; }
+
+    return doc;
+  }
+
+  /**
+   * Generar Informe Financiero y Balance Operativo en PDF
+   */
+  async generateFinancialReportPdf(data: FinancialReportData, labSettings?: LaboratorySettings | null): Promise<jsPDF> {
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'letter'
+    });
+
+    const settings = labSettings || (await this.getLabSettings()) || {
+      lab_name: 'Laboratorio Clínico BioLab',
+      lab_slogan: 'Precisión y Confianza en Diagnóstico Clínico',
+      tax_id: '12345678-9',
+      address: 'Ciudad de Guatemala, Guatemala',
+      phone: '+502 2345-6789',
+      email: 'contacto@biolabclinico.com',
+      website: 'https://biolabclinico.com',
+      currency_symbol: 'Q'
+    };
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 14;
+
+    // Encabezado institucional
+    doc.setFillColor(2, 132, 199);
+    doc.rect(margin, margin, 12, 12, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    doc.text('BL', margin + 6, margin + 8.5, { align: 'center' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text(settings.lab_name, margin + 16, margin + 5.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(settings.lab_slogan || 'Control Financiero y Contable', margin + 16, margin + 10);
+    doc.text(`NIT: ${settings.tax_id || 'C/F'}  |  Tel: ${settings.phone || ''}  |  ${settings.email || ''}`, margin + 16, margin + 14);
+
+    // Caja título del reporte
+    const headerBoxY = margin + 18;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(margin, headerBoxY, pageWidth - (margin * 2), 16, 2, 2, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(2, 132, 199);
+    doc.text('REPORTE FINANCIERO Y BALANCE DE CAJA', margin + 6, headerBoxY + 6.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Período Auditado: Del ${data.startDate} al ${data.endDate}`, margin + 6, headerBoxY + 12);
+
+    const nowStr = new Date().toLocaleString('es-GT', { dateStyle: 'medium', timeStyle: 'short' });
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Generado: ${nowStr}`, pageWidth - margin - 6, headerBoxY + 12, { align: 'right' });
+
+    // Tarjetas resumen financiero (KPIs)
+    const kpiY = headerBoxY + 20;
+    const cardW = (pageWidth - (margin * 2) - 9) / 4;
+    const cardH = 20;
+
+    // 1. Ingresos
+    doc.setFillColor(236, 253, 245);
+    doc.setDrawColor(167, 243, 208);
+    doc.roundedRect(margin, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(5, 150, 105);
+    doc.text('TOTAL INGRESOS', margin + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(4, 120, 87);
+    doc.text(`Q${data.totalIncome.toFixed(2)}`, margin + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // 2. Gastos
+    const gX = margin + cardW + 3;
+    doc.setFillColor(255, 241, 242);
+    doc.setDrawColor(254, 205, 211);
+    doc.roundedRect(gX, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(225, 29, 72);
+    doc.text('TOTAL GASTOS', gX + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(190, 18, 60);
+    doc.text(`Q${data.totalExpenses.toFixed(2)}`, gX + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // 3. Utilidad Neta
+    const uX = gX + cardW + 3;
+    const isProfit = data.netProfit >= 0;
+    doc.setFillColor(isProfit ? 240 : 254, isProfit ? 249 : 242, isProfit ? 255 : 242);
+    doc.setDrawColor(isProfit ? 186 : 254, isProfit ? 230 : 202, isProfit ? 253 : 202);
+    doc.roundedRect(uX, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(isProfit ? 2 : 220, isProfit ? 132 : 38, isProfit ? 199 : 38);
+    doc.text('UTILIDAD NETA', uX + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(isProfit ? 3 : 185, isProfit ? 105 : 28, isProfit ? 161 : 28);
+    doc.text(`Q${data.netProfit.toFixed(2)}`, uX + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // 4. Margen Operativo / Ticket Promedio
+    const mX = uX + cardW + 3;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(mX, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('MARGEN / TICKET', mX + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${data.profitMargin.toFixed(1)}% / Q${data.averageTicket.toFixed(2)}`, mX + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // Tabla 1: Desglose por Método de Pago
+    const methodTableY = kpiY + cardH + 6;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    doc.text('1. Captación de Ingresos por Método de Pago', margin, methodTableY);
+
+    const methodRows = [
+      ['Efectivo en Caja', `Q${data.incomeByMethod.efectivo.toFixed(2)}`, `${data.totalIncome > 0 ? ((data.incomeByMethod.efectivo / data.totalIncome) * 100).toFixed(1) : 0}%`],
+      ['Tarjeta (POS / Débito / Crédito)', `Q${data.incomeByMethod.tarjeta.toFixed(2)}`, `${data.totalIncome > 0 ? ((data.incomeByMethod.tarjeta / data.totalIncome) * 100).toFixed(1) : 0}%`],
+      ['Transferencia Bancaria', `Q${data.incomeByMethod.transferencia.toFixed(2)}`, `${data.totalIncome > 0 ? ((data.incomeByMethod.transferencia / data.totalIncome) * 100).toFixed(1) : 0}%`],
+      ['Otros Medios / Cheques', `Q${data.incomeByMethod.otros.toFixed(2)}`, `${data.totalIncome > 0 ? ((data.incomeByMethod.otros / data.totalIncome) * 100).toFixed(1) : 0}%`],
+      ['TOTAL CONSOLIDADO', `Q${data.totalIncome.toFixed(2)}`, '100%']
+    ];
+
+    autoTable(doc, {
+      startY: methodTableY + 2.5,
+      margin: { left: margin, right: margin },
+      head: [['Método de Pago', 'Monto Percibido', 'Participación']],
+      body: methodRows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [2, 132, 199],
+        textColor: 255,
+        fontSize: 7.5,
+        fontStyle: 'bold'
+      },
+      columnStyles: {
+        0: { cellWidth: 'auto', fontStyle: 'bold' },
+        1: { cellWidth: 40, halign: 'right' },
+        2: { cellWidth: 35, halign: 'center' }
+      },
+      bodyStyles: {
+        fontSize: 7.5,
+        textColor: [30, 41, 59]
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      }
+    });
+
+    // Tabla 2: Detalle Diario del Período
+    const dailyTableY = (doc as any).lastAutoTable.finalY + 7;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    doc.text('2. Balance Diario de Operaciones', margin, dailyTableY);
+
+    const dailyRows = data.dailyBreakdown.map(d => [
+      d.date,
+      `Q${d.income.toFixed(2)}`,
+      `Q${d.expenses.toFixed(2)}`,
+      `Q${d.netProfit.toFixed(2)}`,
+      d.transactions.toString()
+    ]);
+
+    autoTable(doc, {
+      startY: dailyTableY + 2.5,
+      margin: { left: margin, right: margin },
+      head: [['Fecha', 'Ingresos (Cobros)', 'Gastos Operativos', 'Balance Neto', 'Transacciones']],
+      body: dailyRows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [71, 85, 105],
+        textColor: 255,
+        fontSize: 7.5,
+        fontStyle: 'bold'
+      },
+      columnStyles: {
+        0: { cellWidth: 32, halign: 'center' },
+        1: { cellWidth: 38, halign: 'right', fontStyle: 'bold', textColor: [4, 120, 87] },
+        2: { cellWidth: 38, halign: 'right', textColor: [190, 18, 60] },
+        3: { cellWidth: 38, halign: 'right', fontStyle: 'bold' },
+        4: { cellWidth: 35, halign: 'center' }
+      },
+      bodyStyles: {
+        fontSize: 7,
+        textColor: [30, 41, 59]
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      }
+    });
+
+    // Pie de página institucional y firmas
+    const finalPageCount = doc.internal.pages.length - 1;
+    for (let i = 1; i <= finalPageCount; i++) {
+      doc.setPage(i);
+      const footerY = pageHeight - 12;
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.3);
+      doc.line(margin, footerY - 2, pageWidth - margin, footerY - 2);
+
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(148, 163, 184);
+      doc.text(`${settings.lab_name} - Documento Oficial de Auditoría y Control Financiero`, margin, footerY + 3);
+      doc.text(`Página ${i} de ${finalPageCount}`, pageWidth - margin, footerY + 3, { align: 'right' });
+    }
+
+    return doc;
+  }
+
+  /**
+   * Generar Informe Analítico y de Rendimiento Clínico en PDF
+   */
+  async generateAnalyticalReportPdf(data: AnalyticalReportData, labSettings?: LaboratorySettings | null): Promise<jsPDF> {
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'letter'
+    });
+
+    const settings = labSettings || (await this.getLabSettings()) || {
+      lab_name: 'Laboratorio Clínico BioLab',
+      lab_slogan: 'Precisión y Confianza en Diagnóstico Clínico',
+      tax_id: '12345678-9',
+      address: 'Ciudad de Guatemala, Guatemala',
+      phone: '+502 2345-6789',
+      email: 'contacto@biolabclinico.com',
+      website: 'https://biolabclinico.com',
+      currency_symbol: 'Q'
+    };
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 14;
+
+    // Encabezado institucional
+    doc.setFillColor(2, 132, 199);
+    doc.rect(margin, margin, 12, 12, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    doc.text('BL', margin + 6, margin + 8.5, { align: 'center' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text(settings.lab_name, margin + 16, margin + 5.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(settings.lab_slogan || 'Control Analítico y Epidemiológico', margin + 16, margin + 10);
+    doc.text(`Departamento de Control de Calidad  |  Tel: ${settings.phone || ''}  |  ${settings.email || ''}`, margin + 16, margin + 14);
+
+    // Título del reporte
+    const headerBoxY = margin + 18;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(margin, headerBoxY, pageWidth - (margin * 2), 16, 2, 2, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(2, 132, 199);
+    doc.text('REPORTE ANALÍTICO Y DE PRODUCTIVIDAD CLÍNICA', margin + 6, headerBoxY + 6.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Período de Análisis: Del ${data.startDate} al ${data.endDate}`, margin + 6, headerBoxY + 12);
+
+    const nowStr = new Date().toLocaleString('es-GT', { dateStyle: 'medium', timeStyle: 'short' });
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Generado: ${nowStr}`, pageWidth - margin - 6, headerBoxY + 12, { align: 'right' });
+
+    // Tarjetas resumen (KPIs)
+    const kpiY = headerBoxY + 20;
+    const cardW = (pageWidth - (margin * 2) - 9) / 4;
+    const cardH = 20;
+
+    // 1. Total Pruebas
+    doc.setFillColor(240, 249, 255);
+    doc.setDrawColor(186, 230, 253);
+    doc.roundedRect(margin, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(2, 132, 199);
+    doc.text('TOTAL PRUEBAS', margin + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(3, 105, 161);
+    doc.text(`${data.totalTests}`, margin + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // 2. Pruebas Validadas
+    const vX = margin + cardW + 3;
+    doc.setFillColor(236, 253, 245);
+    doc.setDrawColor(167, 243, 208);
+    doc.roundedRect(vX, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(5, 150, 105);
+    doc.text('VALIDADAS', vX + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(4, 120, 87);
+    doc.text(`${data.validatedTests}`, vX + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // 3. Alertas Anormales
+    const aX = vX + cardW + 3;
+    doc.setFillColor(254, 243, 199);
+    doc.setDrawColor(253, 230, 138);
+    doc.roundedRect(aX, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(180, 83, 9);
+    doc.text('VALORES ANORMALES', aX + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(180, 83, 9);
+    doc.text(`${data.abnormalCount}`, aX + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // 4. Resultados Críticos
+    const cX = aX + cardW + 3;
+    doc.setFillColor(254, 242, 242);
+    doc.setDrawColor(254, 202, 202);
+    doc.roundedRect(cX, kpiY, cardW, cardH, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(220, 38, 38);
+    doc.text('ALERTAS CRÍTICAS', cX + (cardW / 2), kpiY + 6, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(185, 28, 28);
+    doc.text(`${data.criticalCount}`, cX + (cardW / 2), kpiY + 13.5, { align: 'center' });
+
+    // Tabla 1: Top Estudios Más Solicitados
+    const topTableY = kpiY + cardH + 6;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    doc.text('1. Estudios Clínicos de Mayor Demanda (Top 10)', margin, topTableY);
+
+    const studyRows = data.topStudies.map((s, idx) => [
+      `${idx + 1}`,
+      s.code,
+      s.name,
+      s.categoryName,
+      `${s.orderCount}`,
+      `${s.percentage}%`
+    ]);
+
+    autoTable(doc, {
+      startY: topTableY + 2.5,
+      margin: { left: margin, right: margin },
+      head: [['#', 'Código', 'Nombre del Estudio', 'Área / Categoría', 'Pruebas', 'Demanda %']],
+      body: studyRows.length > 0 ? studyRows : [['-', '-', 'No hay pruebas en el período', '-', '0', '0%']],
+      theme: 'grid',
+      headStyles: {
+        fillColor: [2, 132, 199],
+        textColor: 255,
+        fontSize: 7.5,
+        fontStyle: 'bold'
+      },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 24, fontStyle: 'bold' },
+        2: { cellWidth: 'auto', fontStyle: 'bold' },
+        3: { cellWidth: 35 },
+        4: { cellWidth: 22, halign: 'center' },
+        5: { cellWidth: 24, halign: 'center' }
+      },
+      bodyStyles: {
+        fontSize: 7.5,
+        textColor: [30, 41, 59]
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      }
+    });
+
+    // Tabla 2: Distribución por Área
+    const catTableY = (doc as any).lastAutoTable.finalY + 7;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    doc.text('2. Carga Analítica por Área de Laboratorio', margin, catTableY);
+
+    const catRows = data.categoryStats.map(c => [
+      c.categoryName,
+      `${c.count}`,
+      `${c.percentage}%`
+    ]);
+
+    autoTable(doc, {
+      startY: catTableY + 2.5,
+      margin: { left: margin, right: margin },
+      head: [['Área / Especialidad', 'Volumen de Pruebas', 'Participación']],
+      body: catRows.length > 0 ? catRows : [['Sin datos', '0', '0%']],
+      theme: 'grid',
+      headStyles: {
+        fillColor: [71, 85, 105],
+        textColor: 255,
+        fontSize: 7.5,
+        fontStyle: 'bold'
+      },
+      columnStyles: {
+        0: { cellWidth: 'auto', fontStyle: 'bold' },
+        1: { cellWidth: 45, halign: 'center' },
+        2: { cellWidth: 35, halign: 'center' }
+      },
+      bodyStyles: {
+        fontSize: 7.5,
+        textColor: [30, 41, 59]
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      }
+    });
+
+    // Pie de página institucional
+    const finalPageCount = doc.internal.pages.length - 1;
+    for (let i = 1; i <= finalPageCount; i++) {
+      doc.setPage(i);
+      const footerY = pageHeight - 12;
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.3);
+      doc.line(margin, footerY - 2, pageWidth - margin, footerY - 2);
+
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(148, 163, 184);
+      doc.text(`${settings.lab_name} - Departamento de Estadística y Control Epidemiológico`, margin, footerY + 3);
+      doc.text(`Página ${i} de ${finalPageCount}`, pageWidth - margin, footerY + 3, { align: 'right' });
+    }
 
     return doc;
   }

@@ -44,7 +44,7 @@ export class AdminLayoutComponent {
     { label: 'Dashboard', icon: 'dashboard', route: '/dashboard' },
     { label: 'Pacientes', icon: 'people', route: '/patients', roles: ['ADMIN', 'RECEPCIONISTA'] },
     { label: 'Órdenes Clínicas', icon: 'receipt_long', route: '/orders', roles: ['ADMIN', 'RECEPCIONISTA', 'TECNICO'] },
-    { label: 'Resultados', icon: 'biotech', route: '/results', roles: ['ADMIN', 'TECNICO'] },
+    { label: 'Resultados', icon: 'biotech', route: '/results', roles: ['ADMIN', 'TECNICO', 'RECEPCIONISTA'] },
     { label: 'Estudios', icon: 'science', route: '/studies', roles: ['ADMIN', 'RECEPCIONISTA', 'TECNICO'] },
     { label: 'Perfiles', icon: 'view_list', route: '/profiles', roles: ['ADMIN', 'RECEPCIONISTA'] },
     { label: 'Pagos y Cobros', icon: 'payments', route: '/payments', roles: ['ADMIN', 'RECEPCIONISTA'] },

@@ -1,0 +1,382 @@
+<div class="dashboard-container">
+  <!-- Encabezado Principal -->
+  <div class="dashboard-header">
+    <div class="header-titles">
+      <div class="brand-badge">
+        <mat-icon>dashboard</mat-icon>
+        <span>SISTEMA INTEGRAL BIOLAB</span>
+      </div>
+      <h1 class="page-title">Panel de Control Ejecutivo</h1>
+      <p class="page-subtitle">
+        Monitoreo en tiempo real de operaciones clínicas, flujo de caja y demanda analítica.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button mat-stroked-button (click)="loadDashboardData()" [disabled]="isLoading()" class="refresh-btn">
+        <mat-icon [class.spin-animation]="isLoading()">refresh</mat-icon>
+        Actualizar Datos
+      </button>
+
+      <a mat-flat-button color="primary" routerLink="/reports" class="reports-nav-btn">
+        <mat-icon>assessment</mat-icon>
+        Reportes Avanzados
+      </a>
+    </div>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-bar">
+      <mat-progress-bar mode="indeterminate" color="primary"></mat-progress-bar>
+    </div>
+  }
+
+  <!-- 1. Grid de Tarjetas KPI Principales -->
+  <div class="kpi-grid">
+    <!-- KPI 1: Ingresos del Día -->
+    <div class="kpi-card emerald-accent">
+      <div class="kpi-icon-wrap bg-emerald-soft">
+        <mat-icon>payments</mat-icon>
+      </div>
+      <div class="kpi-details">
+        <span class="kpi-label">Ingresos de Hoy</span>
+        <div class="kpi-number text-emerald">
+          Q{{ kpis().todayIncome | number:'1.2-2' }}
+        </div>
+        <span class="kpi-subtext">Cobros registrados durante la jornada</span>
+      </div>
+    </div>
+
+    <!-- KPI 2: Órdenes del Día -->
+    <div class="kpi-card blue-accent">
+      <div class="kpi-icon-wrap bg-blue-soft">
+        <mat-icon>receipt_long</mat-icon>
+      </div>
+      <div class="kpi-details">
+        <span class="kpi-label">Órdenes de Hoy</span>
+        <div class="kpi-number text-blue">
+          {{ kpis().todayOrdersCount }}
+        </div>
+        <span class="kpi-subtext">Pacientes ingresados el día de hoy</span>
+      </div>
+    </div>
+
+    <!-- KPI 3: Pruebas Pendientes en Laboratorio -->
+    <div class="kpi-card amber-accent">
+      <div class="kpi-icon-wrap bg-amber-soft">
+        <mat-icon>biotech</mat-icon>
+      </div>
+      <div class="kpi-details">
+        <span class="kpi-label">Pruebas en Laboratorio</span>
+        <div class="kpi-number text-amber">
+          {{ kpis().pendingTestsCount }}
+        </div>
+        <div class="kpi-alert-row">
+          @if (kpis().criticalAlertsCount > 0) {
+            <span class="alert-pill-red" matTooltip="Resultados con valores críticos que requieren atención inmediata">
+              <mat-icon>warning</mat-icon> {{ kpis().criticalAlertsCount }} alertas críticas
+            </span>
+          } @else {
+            <span class="kpi-subtext">En espera de captura y validación</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI 4: Cuentas por Cobrar -->
+    <div class="kpi-card purple-accent">
+      <div class="kpi-icon-wrap bg-purple-soft">
+        <mat-icon>account_balance_wallet</mat-icon>
+      </div>
+      <div class="kpi-details">
+        <span class="kpi-label">Saldo por Cobrar</span>
+        <div class="kpi-number text-purple">
+          Q{{ kpis().totalReceivable | number:'1.2-2' }}
+        </div>
+        <span class="kpi-subtext">{{ kpis().pendingOrdersCount }} órdenes con saldo pendiente</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Barra de Rendimiento Mensual Consolidado -->
+  <div class="monthly-summary-strip">
+    <div class="strip-item">
+      <span class="strip-label">Ingresos del Mes:</span>
+      <strong class="text-emerald">Q{{ kpis().monthIncome | number:'1.2-2' }}</strong>
+    </div>
+    <div class="strip-divider"></div>
+    <div class="strip-item">
+      <span class="strip-label">Gastos del Mes:</span>
+      <strong class="text-rose">Q{{ kpis().monthExpenses | number:'1.2-2' }}</strong>
+    </div>
+    <div class="strip-divider"></div>
+    <div class="strip-item">
+      <span class="strip-label">Utilidad Neta Mes:</span>
+      <strong [class.text-emerald]="kpis().monthNetProfit >= 0" [class.text-rose]="kpis().monthNetProfit < 0">
+        Q{{ kpis().monthNetProfit | number:'1.2-2' }}
+      </strong>
+    </div>
+    <div class="strip-divider"></div>
+    <div class="strip-item">
+      <span class="strip-label">Pacientes Activos:</span>
+      <strong class="text-slate">{{ kpis().totalPatientsCount }}</strong>
+    </div>
+  </div>
+
+  <!-- 3. Sección de Análisis Gráfico y Top Estudios -->
+  <div class="analytics-row">
+    <!-- Gráfico Comparativo Semestral -->
+    <div class="analytics-card financial-trend-card">
+      <div class="card-title-group">
+        <div class="title-left">
+          <mat-icon class="icon-primary">bar_chart</mat-icon>
+          <div>
+            <h3>Flujo Financiero (Últimos 6 Meses)</h3>
+            <p>Comparativa de Ingresos vs. Gastos Operativos</p>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-dot bg-emerald"></span> Ingresos
+          <span class="legend-dot bg-rose ml-2"></span> Gastos
+        </div>
+      </div>
+
+      <div class="chart-container">
+        @if (monthlyTrend().length === 0) {
+          <div class="empty-chart">
+            <mat-icon>query_stats</mat-icon>
+            <p>No hay datos registrados en el período semestral</p>
+          </div>
+        } @else {
+          <div class="bars-wrapper">
+            @for (point of monthlyTrend(); track point.key) {
+              <div class="month-column">
+                <div class="bars-pair">
+                  <!-- Barra Ingresos -->
+                  <div
+                    class="bar bar-income"
+                    [style.height.%]="getBarHeightPercent(point.income)"
+                    [matTooltip]="point.label + ' - Ingresos: Q' + (point.income | number:'1.2-2')">
+                  </div>
+                  <!-- Barra Gastos -->
+                  <div
+                    class="bar bar-expense"
+                    [style.height.%]="getBarHeightPercent(point.expenses)"
+                    [matTooltip]="point.label + ' - Gastos: Q' + (point.expenses | number:'1.2-2')">
+                  </div>
+                </div>
+                <div class="month-label">{{ point.label }}</div>
+                <div class="month-net" [class.text-emerald]="point.netProfit >= 0" [class.text-rose]="point.netProfit < 0">
+                  Q{{ point.netProfit | number:'1.0-0' }}
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Ranking de Estudios Más Solicitados -->
+    <div class="analytics-card top-studies-card">
+      <div class="card-title-group">
+        <div class="title-left">
+          <mat-icon class="icon-accent">trending_up</mat-icon>
+          <div>
+            <h3>Estudios Clínicos Más Solicitados</h3>
+            <p>Mayor demanda analítica en el laboratorio</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-studies-list">
+        @if (topStudies().length === 0) {
+          <div class="empty-chart">
+            <mat-icon>science</mat-icon>
+            <p>No hay estudios facturados aún</p>
+          </div>
+        } @else {
+          @for (study of topStudies(); track study.id; let idx = $index) {
+            <div class="study-row">
+              <div class="rank-badge">{{ idx + 1 }}</div>
+              <div class="study-info">
+                <div class="study-name-row">
+                  <strong class="study-name">{{ study.name }}</strong>
+                  <span class="study-count">{{ study.orderCount }} órdenes</span>
+                </div>
+                <div class="progress-wrap">
+                  <div class="progress-bar-fill" [style.width.%]="study.percentage"></div>
+                </div>
+                <div class="study-meta-row">
+                  <span class="study-cat-pill" [style.border-color]="study.categoryColor">
+                    {{ study.categoryName }}
+                  </span>
+                  <span class="study-revenue">Q{{ study.totalRevenue | number:'1.2-2' }}</span>
+                </div>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Distribución de Estados y Accesos Rápidos -->
+  <div class="analytics-row secondary-row">
+    <!-- Distribución de Órdenes -->
+    <div class="analytics-card status-distribution-card">
+      <div class="card-title-group">
+        <div class="title-left">
+          <mat-icon class="icon-primary">pie_chart</mat-icon>
+          <div>
+            <h3>Distribución de Órdenes Clínicas</h3>
+            <p>Estado del flujo de trabajo de pacientes</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-bars-list">
+        @for (item of statusDistribution(); track item.status) {
+          <div class="status-item">
+            <div class="status-item-header">
+              <span class="status-item-label">
+                <span class="dot-indicator" [style.background-color]="item.color"></span>
+                {{ item.label }}
+              </span>
+              <span class="status-item-count">
+                <strong>{{ item.count }}</strong> ({{ item.percentage }}%)
+              </span>
+            </div>
+            <div class="status-bar-track">
+              <div class="status-bar-fill" [style.background-color]="item.color" [style.width.%]="item.percentage"></div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Accesos Rápidos -->
+    <div class="analytics-card quick-actions-card">
+      <div class="card-title-group">
+        <div class="title-left">
+          <mat-icon class="icon-accent">flash_on</mat-icon>
+          <div>
+            <h3>Accesos Rápidos al Sistema</h3>
+            <p>Navegación inmediata a operaciones frecuentes</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-grid">
+        <a routerLink="/orders/new" class="quick-tile tile-blue">
+          <mat-icon>add_circle</mat-icon>
+          <div class="tile-text">
+            <strong>Nueva Orden</strong>
+            <span>Ingreso de paciente</span>
+          </div>
+        </a>
+
+        <a routerLink="/results" class="quick-tile tile-teal">
+          <mat-icon>biotech</mat-icon>
+          <div class="tile-text">
+            <strong>Cola de Laboratorio</strong>
+            <span>Captura y validación</span>
+          </div>
+        </a>
+
+        <a routerLink="/payments" class="quick-tile tile-amber">
+          <mat-icon>point_of_sale</mat-icon>
+          <div class="tile-text">
+            <strong>Arqueo y Cobros</strong>
+            <span>Gestión de caja</span>
+          </div>
+        </a>
+
+        <a routerLink="/reports" class="quick-tile tile-purple">
+          <mat-icon>analytics</mat-icon>
+          <div class="tile-text">
+            <strong>Reportes & Auditoría</strong>
+            <span>Balances y bitácora</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Órdenes Recientes -->
+  <div class="recent-orders-card medical-card">
+    <div class="card-title-group">
+      <div class="title-left">
+        <mat-icon class="icon-primary">history</mat-icon>
+        <div>
+          <h3>Últimas Órdenes Ingresadas</h3>
+          <p>Actividad reciente en recepción y caja</p>
+        </div>
+      </div>
+      <a mat-button color="primary" routerLink="/orders">
+        Ver Todas las Órdenes <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </div>
+
+    <div class="table-responsive">
+      <table class="recent-table">
+        <thead>
+          <tr>
+            <th>No. Orden</th>
+            <th>Paciente</th>
+            <th>Fecha / Hora</th>
+            <th class="text-right">Total</th>
+            <th class="text-right">Saldo</th>
+            <th class="text-center">Estado Clínico</th>
+            <th class="text-center">Estado Pago</th>
+            <th class="text-center">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (recentOrders().length === 0) {
+            <tr>
+              <td colspan="8" class="text-center py-4 text-muted">
+                No hay órdenes registradas recientemente.
+              </td>
+            </tr>
+          } @else {
+            @for (order of recentOrders(); track order.id) {
+              <tr>
+                <td>
+                  <strong class="order-code">{{ order.order_number }}</strong>
+                </td>
+                <td>
+                  <div class="patient-cell">
+                    <strong>{{ order.patient?.first_names }} {{ order.patient?.last_names }}</strong>
+                    <span class="patient-code">{{ order.patient?.code }}</span>
+                  </div>
+                </td>
+                <td>{{ formatDateTime(order.created_at) }}</td>
+                <td class="text-right font-medium">Q{{ order.total | number:'1.2-2' }}</td>
+                <td class="text-right">
+                  <span [class.text-rose]="order.balance_due > 0" [class.text-emerald]="order.balance_due === 0">
+                    Q{{ order.balance_due | number:'1.2-2' }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span class="status-badge" [ngClass]="getStatusClass(order.status)">
+                    {{ order.status }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span class="payment-badge" [ngClass]="getPaymentStatusClass(order.payment_status)">
+                    {{ order.payment_status }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <a mat-icon-button [routerLink]="['/orders', order.id]" matTooltip="Ver detalle de orden">
+                    <mat-icon>visibility</mat-icon>
+                  </a>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

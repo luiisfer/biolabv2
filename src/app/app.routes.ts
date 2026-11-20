@@ -14,6 +14,7 @@ import { OrderDetailComponent } from './features/orders/order-detail/order-detai
 import { PaymentListComponent } from './features/payments/payment-list/payment-list.component';
 import { ExpenseListComponent } from './features/expenses/expense-list/expense-list.component';
 import { ResultListComponent } from './features/results/result-list/result-list.component';
+import { ReportDashboardComponent } from './features/reports/report-dashboard/report-dashboard.component';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
@@ -104,6 +105,13 @@ export const routes: Routes = [
       {
         path: 'expenses',
         component: ExpenseListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] }
+      },
+      // Módulo de Reportes Estadísticos y Auditoría
+      {
+        path: 'reports',
+        component: ReportDashboardComponent,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN'] }
       }
