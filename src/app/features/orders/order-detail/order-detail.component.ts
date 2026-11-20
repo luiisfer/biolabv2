@@ -299,9 +299,9 @@ import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/m
                   <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()">
                     <!-- Monto a pagar -->
                     <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-                      <mat-label>Monto a Pagar (Q)</mat-label>
+                      <mat-label>Monto a Pagar</mat-label>
                       <input matInput type="number" formControlName="amount" min="0.01" [max]="order()!.balance_due" step="0.01" />
-                      <span matPrefix>Q&nbsp;</span>
+                      <span matPrefix>Q</span>
                     </mat-form-field>
 
                     <!-- Método de Pago -->
@@ -317,7 +317,7 @@ import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/m
 
                     <!-- Código o Referencia -->
                     <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-                      <mat-label>N° Autorización / Referencia</mat-label>
+                      <mat-label>No. Referencia / Boleta</mat-label>
                       <input matInput formControlName="reference_code" placeholder="Ej. Depósito 987654..." />
                     </mat-form-field>
 

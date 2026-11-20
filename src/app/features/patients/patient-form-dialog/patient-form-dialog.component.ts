@@ -63,7 +63,7 @@ export interface PatientDialogData {
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="col-6">
-              <mat-label>Documento de Identificación (DPI)</mat-label>
+              <mat-label>Identificación (DPI)</mat-label>
               <input matInput formControlName="identification_document" placeholder="Ej: 2541 68901 0101" />
               <mat-icon matPrefix>badge</mat-icon>
             </mat-form-field>
@@ -137,7 +137,7 @@ export interface PatientDialogData {
           <!-- Teléfono y Correo -->
           <div class="form-row">
             <mat-form-field appearance="outline" class="col-6">
-              <mat-label>Teléfono de Contacto</mat-label>
+              <mat-label>Teléfono</mat-label>
               <input matInput formControlName="phone" placeholder="Ej: +502 5555-1234" />
               <mat-icon matPrefix>phone</mat-icon>
             </mat-form-field>

@@ -163,12 +163,12 @@ export interface ParameterDialogData {
                             </mat-form-field>
 
                             <mat-form-field appearance="outline">
-                              <mat-label>Edad Mínima (Años)</mat-label>
+                              <mat-label>Edad Mín (Años)</mat-label>
                               <input matInput type="number" [formControl]="rangeAgeMinControl" min="0" />
                             </mat-form-field>
 
                             <mat-form-field appearance="outline">
-                              <mat-label>Edad Máxima (Años)</mat-label>
+                              <mat-label>Edad Máx (Años)</mat-label>
                               <input matInput type="number" [formControl]="rangeAgeMaxControl" max="120" />
                             </mat-form-field>
 
@@ -184,17 +184,17 @@ export interface ParameterDialogData {
                               </mat-form-field>
 
                               <mat-form-field appearance="outline">
-                                <mat-label>Alarma Crítico Bajo</mat-label>
+                                <mat-label>Crítico Bajo</mat-label>
                                 <input matInput type="number" [formControl]="rangeCritLowControl" step="0.01" />
                               </mat-form-field>
 
                               <mat-form-field appearance="outline">
-                                <mat-label>Alarma Crítico Alto</mat-label>
+                                <mat-label>Crítico Alto</mat-label>
                                 <input matInput type="number" [formControl]="rangeCritHighControl" step="0.01" />
                               </mat-form-field>
                             } @else {
                               <mat-form-field appearance="outline">
-                                <mat-label>Texto Esperado / Normal</mat-label>
+                                <mat-label>Texto Esperado</mat-label>
                                 <input matInput [formControl]="rangeExpectedTextControl" placeholder="Ej. Negativo, No reactivo..." />
                               </mat-form-field>
                             }

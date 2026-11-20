@@ -138,9 +138,9 @@ export interface PaymentDialogData {
 
             <!-- Campo Monto -->
             <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Monto a Cobrar (Q)</mat-label>
+              <mat-label>Monto a Cobrar</mat-label>
               <input matInput type="number" formControlName="amount" min="0.01" [max]="selectedOrder()!.balance_due" step="0.01" />
-              <span matPrefix>Q&nbsp;</span>
+              <span matPrefix>Q</span>
               @if (paymentForm.get('amount')?.hasError('max')) {
                 <mat-error>El monto no puede exceder el saldo pendiente de Q{{ selectedOrder()!.balance_due | number:'1.2-2' }}</mat-error>
               }
@@ -162,7 +162,7 @@ export interface PaymentDialogData {
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="half-width">
-                <mat-label>N° Referencia / Autorización</mat-label>
+                <mat-label>No. Referencia / Autorización</mat-label>
                 <input matInput formControlName="reference_code" placeholder="Ej. Depósito 456789..." />
               </mat-form-field>
             </div>
@@ -417,10 +417,16 @@ export interface PaymentDialogData {
 
         .btn-confirm-pay {
           height: 44px;
-          font-weight: 600;
+          font-weight: 700;
           display: flex;
           align-items: center;
           gap: 0.4rem;
+          background-color: #0284c7 !important;
+          color: #ffffff !important;
+
+          span, mat-icon {
+            color: #ffffff !important;
+          }
         }
       }
     }

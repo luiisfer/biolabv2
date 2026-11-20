@@ -212,7 +212,7 @@ interface ParameterRowState {
           <!-- Observaciones del Técnico -->
           <div class="notes-area">
             <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-              <mat-label>Observaciones Técnicas / Comentarios del Análisis</mat-label>
+              <mat-label>Observaciones técnicas del análisis</mat-label>
               <textarea matInput [formControl]="technicianNotesControl" rows="2" placeholder="Observaciones sobre la muestra, metodología analítica, etc..."></textarea>
             </mat-form-field>
           </div>

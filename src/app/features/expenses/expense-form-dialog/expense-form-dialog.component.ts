@@ -69,9 +69,9 @@ export interface ExpenseFormDialogData {
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="half-width">
-            <mat-label>Monto del Gasto (Q)</mat-label>
+            <mat-label>Monto del Gasto</mat-label>
             <input matInput type="number" formControlName="amount" min="0.01" step="0.01" placeholder="0.00" />
-            <span matPrefix>Q&nbsp;</span>
+            <span matPrefix>Q</span>
             @if (expenseForm.get('amount')?.hasError('required') || expenseForm.get('amount')?.hasError('min')) {
               <mat-error>Ingrese un monto mayor a cero</mat-error>
             }
@@ -89,7 +89,7 @@ export interface ExpenseFormDialogData {
 
         <!-- Observaciones / Factura / Proveedor -->
         <mat-form-field appearance="outline" class="full-width">
-          <mat-label>Proveedor, N° Factura u Observaciones</mat-label>
+          <mat-label>Proveedor, Factura u Observaciones</mat-label>
           <textarea matInput formControlName="notes" rows="2" placeholder="Detalles de factura, proveedor, orden de compra..."></textarea>
         </mat-form-field>
 

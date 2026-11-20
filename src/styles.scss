@@ -181,3 +181,77 @@ body {
 .mat-mdc-row:hover {
   background-color: #f8fafc;
 }
+
+/* ==============================================================================
+   Ajustes Globales de Contraste y Tipografía en Controles Material
+   ============================================================================== */
+
+/* Asegurar contraste óptimo en botones principales (Blanco sobre Azul Médico) */
+.mat-mdc-unelevated-button.mat-primary,
+.mat-mdc-raised-button.mat-primary,
+button[mat-flat-button][color="primary"],
+button[mat-raised-button][color="primary"] {
+  --mdc-filled-button-container-color: #0284c7 !important;
+  --mdc-filled-button-label-text-color: #ffffff !important;
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+
+  .mat-icon,
+  .mat-mdc-button-touch-target + .mat-icon,
+  span,
+  .mdc-button__label {
+    color: #ffffff !important;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #0369a1 !important;
+  }
+
+  &:disabled {
+    background-color: #cbd5e1 !important;
+    color: #94a3b8 !important;
+
+    .mat-icon, span, .mdc-button__label {
+      color: #94a3b8 !important;
+    }
+  }
+}
+
+/* Ajustes de Form Fields para evitar que etiquetas se corten */
+.mat-mdc-form-field {
+  .mat-mdc-text-field-wrapper {
+    background-color: #ffffff;
+  }
+
+  .mdc-notched-outline__notch {
+    max-width: calc(100% - 24px) !important;
+  }
+
+  .mdc-floating-label {
+    font-size: 0.85rem !important;
+  }
+
+  /* Prefix y Suffix de moneda limpios */
+  [matPrefix] {
+    color: #64748b;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-right: 4px;
+  }
+}
+
+/* Scrollbars estilizados y limpios */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

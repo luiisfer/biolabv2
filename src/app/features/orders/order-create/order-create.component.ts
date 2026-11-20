@@ -323,9 +323,9 @@ interface CartItem {
               <!-- Descuento Global -->
               <div class="discount-row">
                 <mat-form-field appearance="outline" class="discount-input" subscriptSizing="dynamic">
-                  <mat-label>Descuento Especial (Q)</mat-label>
+                  <mat-label>Descuento Especial</mat-label>
                   <input matInput type="number" min="0" [formControl]="globalDiscountControl" placeholder="0.00" />
-                  <span matPrefix>Q&nbsp;</span>
+                  <span matPrefix>Q</span>
                 </mat-form-field>
                 <span class="discount-display">-Q{{ globalDiscount() | number:'1.2-2' }}</span>
               </div>
@@ -347,9 +347,9 @@ interface CartItem {
 
               <div class="payment-fields-row">
                 <mat-form-field appearance="outline" class="col-pay-amount" subscriptSizing="dynamic">
-                  <mat-label>Monto a Abonar (Q)</mat-label>
+                  <mat-label>Monto a Abonar</mat-label>
                   <input matInput type="number" min="0" [max]="grandTotal()" [formControl]="initialPaymentAmountControl" placeholder="0.00" />
-                  <span matPrefix>Q&nbsp;</span>
+                  <span matPrefix>Q</span>
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="col-pay-method" subscriptSizing="dynamic">
@@ -382,7 +382,7 @@ interface CartItem {
 
             <!-- Observaciones / Indicaciones Médicas -->
             <mat-form-field appearance="outline" class="full-width notes-field">
-              <mat-label>Observaciones de la orden / Médico remitente</mat-label>
+              <mat-label>Observaciones / Médico remitente</mat-label>
               <textarea matInput [formControl]="orderNotesControl" rows="2" placeholder="Médico tratante, ayuno, sospecha diagnóstica..."></textarea>
             </mat-form-field>
 
@@ -433,7 +433,7 @@ interface CartItem {
 
     .main-layout-grid {
       display: grid;
-      grid-template-columns: 1fr 420px;
+      grid-template-columns: 1fr 460px;
       gap: 1.25rem;
       align-items: start;
 
@@ -876,14 +876,17 @@ interface CartItem {
           display: flex;
           justify-content: space-between;
           align-items: center;
+          gap: 1rem;
 
           .discount-input {
-            width: 170px;
+            flex: 1;
+            max-width: 220px;
           }
           .discount-display {
             font-weight: 700;
             color: #b91c1c;
-            font-size: 0.9rem;
+            font-size: 0.95rem;
+            white-space: nowrap;
           }
         }
       }
@@ -892,11 +895,11 @@ interface CartItem {
         background: #f8fafc;
         border: 1px solid var(--biolab-border);
         border-radius: 8px;
-        padding: 0.75rem;
+        padding: 0.85rem;
         margin: 0.5rem 0 1rem;
         display: flex;
         flex-direction: column;
-        gap: 0.4rem;
+        gap: 0.5rem;
 
         .payment-box-title {
           font-size: 0.75rem;
@@ -905,7 +908,7 @@ interface CartItem {
           color: #334155;
           display: flex;
           align-items: center;
-          gap: 0.3rem;
+          gap: 0.35rem;
 
           mat-icon {
             font-size: 16px;
@@ -917,16 +920,16 @@ interface CartItem {
 
         .payment-fields-row {
           display: flex;
-          gap: 0.5rem;
-          .col-pay-amount { width: 50%; }
-          .col-pay-method { width: 50%; }
+          gap: 0.75rem;
+          .col-pay-amount { flex: 1; min-width: 140px; }
+          .col-pay-method { flex: 1; min-width: 140px; }
         }
 
         .balance-display-row {
           display: flex;
           justify-content: space-between;
-          font-size: 0.8rem;
-          padding-top: 0.25rem;
+          font-size: 0.825rem;
+          padding-top: 0.35rem;
           border-top: 1px dashed var(--biolab-border);
 
           .text-warn { color: #b91c1c; }
@@ -941,10 +944,40 @@ interface CartItem {
 
       .generate-order-button {
         width: 100%;
-        height: 48px;
+        height: 50px;
         font-weight: 700;
         font-size: 0.95rem;
         background-color: #0284c7 !important;
+        color: #ffffff !important;
+        border-radius: 8px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0.5rem;
+        box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25) !important;
+
+        mat-icon {
+          color: #ffffff !important;
+          font-size: 22px !important;
+          width: 22px !important;
+          height: 22px !important;
+          margin-right: 6px;
+        }
+
+        span {
+          color: #ffffff !important;
+          font-weight: 700 !important;
+        }
+
+        &:disabled {
+          background-color: #94a3b8 !important;
+          color: #f1f5f9 !important;
+          box-shadow: none !important;
+
+          mat-icon, span {
+            color: #f1f5f9 !important;
+          }
+        }
       }
     }
 

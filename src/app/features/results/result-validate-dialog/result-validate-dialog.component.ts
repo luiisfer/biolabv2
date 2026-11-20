@@ -62,7 +62,7 @@ export interface ResultValidateDialogData {
 
       <div class="form-area">
         <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-          <mat-label>Observaciones o Dictamen de Validación (Opcional)</mat-label>
+          <mat-label>Dictamen clínico / Observaciones (Opcional)</mat-label>
           <textarea matInput [formControl]="notesControl" rows="3" placeholder="Dictamen clínico, correlación o notas para el médico tratante..."></textarea>
         </mat-form-field>
       </div>
