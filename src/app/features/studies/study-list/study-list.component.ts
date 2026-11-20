@@ -474,7 +474,7 @@ export class StudyListComponent implements OnInit {
 
   openCreateDialog(): void {
     const dialogRef = this.dialog.open(StudyFormDialogComponent, {
-      width: '940px',
+      width: '1060px',
       maxWidth: '96vw',
       data: {}
     });
@@ -489,7 +489,7 @@ export class StudyListComponent implements OnInit {
 
   openEditDialog(study: Study): void {
     const dialogRef = this.dialog.open(StudyFormDialogComponent, {
-      width: '940px',
+      width: '1060px',
       maxWidth: '96vw',
       data: { study }
     });

@@ -254,11 +254,11 @@ export interface FormStudyParam {
                             [(ngModel)]="param.data_type"
                             [ngModelOptions]="{standalone: true}"
                           >
-                            <mat-option value="NUMERIC">Numérico Cuantitativo</mat-option>
-                            <mat-option value="TEXT">Texto Libre</mat-option>
-                            <mat-option value="POSITIVE_NEGATIVE">Positivo / Negativo</mat-option>
-                            <mat-option value="REACTIVE_NON_REACTIVE">Reactivo / No Reactivo</mat-option>
-                            <mat-option value="QUALITATIVE">Cualitativo General</mat-option>
+                            <option value="NUMERIC">Numérico Cuantitativo</option>
+                            <option value="TEXT">Texto Libre</option>
+                            <option value="POSITIVE_NEGATIVE">Positivo / Negativo</option>
+                            <option value="REACTIVE_NON_REACTIVE">Reactivo / No Reactivo</option>
+                            <option value="QUALITATIVE">Cualitativo General</option>
                           </select>
                         </div>
 
@@ -338,17 +338,19 @@ export interface FormStudyParam {
                           <table class="ranges-edit-table">
                             <thead>
                               <tr>
-                                <th style="width: 14%;">Grupo / Sexo</th>
-                                <th style="width: 15%;">Edad (Años)</th>
+                                <th style="min-width: 140px; width: 16%;">Grupo / Sexo</th>
+                                <th style="min-width: 105px; width: 12%; text-align: center;">Edad (Años)</th>
                                 @if (param.data_type === 'NUMERIC') {
-                                  <th style="width: 20%;">Rango Habitual (Normal)</th>
-                                  <th style="width: 14%;">Nivel Alto (> Crítico)</th>
-                                  <th style="width: 14%;">Nivel Bajo (≤ Crítico)</th>
+                                  <th style="min-width: 195px; width: 22%; text-align: center;">Rango Habitual (Normal)</th>
+                                  <th style="min-width: 110px; width: 12%; text-align: center;">Nivel Alto (&gt; Crítico)</th>
+                                  <th style="min-width: 110px; width: 12%; text-align: center;">Nivel Bajo (&le; Crítico)</th>
                                 } @else {
-                                  <th style="width: 40%;">Texto Esperado / Normal</th>
+                                  <th style="min-width: 300px; width: 46%;">Texto Esperado / Normal</th>
                                 }
-                                <th style="width: 18%;">Condición / Diagnóstico</th>
-                                <th style="width: 5%; text-align: center;">Quitar</th>
+                                <th style="min-width: 185px; width: 22%;">Condición / Diagnóstico</th>
+                                <th style="min-width: 44px; width: 4%; text-align: center;">
+                                  <mat-icon class="th-delete-icon" matTooltip="Quitar límite">delete_outline</mat-icon>
+                                </th>
                               </tr>
                             </thead>
                             <tbody>
@@ -369,23 +371,25 @@ export interface FormStudyParam {
 
                                   <!-- Edad Mín y Máx -->
                                   <td>
-                                    <div class="range-inputs-pair">
+                                    <div class="range-inputs-pair age-pair">
                                       <input
                                         type="number"
                                         min="0"
-                                        class="cell-input-num"
+                                        max="120"
+                                        class="cell-input-num age-input"
                                         [(ngModel)]="range.age_min_years"
                                         [ngModelOptions]="{standalone: true}"
-                                        placeholder="Mín"
+                                        placeholder="0"
                                       />
                                       <span class="sep">-</span>
                                       <input
                                         type="number"
+                                        min="0"
                                         max="120"
-                                        class="cell-input-num"
+                                        class="cell-input-num age-input"
                                         [(ngModel)]="range.age_max_years"
                                         [ngModelOptions]="{standalone: true}"
-                                        placeholder="Máx"
+                                        placeholder="120"
                                       />
                                     </div>
                                   </td>
@@ -393,25 +397,25 @@ export interface FormStudyParam {
                                   @if (param.data_type === 'NUMERIC') {
                                     <!-- Rango Habitual (Normal) -->
                                     <td>
-                                      <div class="range-inputs-pair">
+                                      <div class="range-inputs-pair normal-pair">
                                         <input
                                           type="number"
                                           step="0.01"
-                                          class="cell-input-num"
+                                          class="cell-input-num normal-input"
                                           [(ngModel)]="range.min_value"
                                           [ngModelOptions]="{standalone: true}"
-                                          placeholder="Mín Normal"
+                                          placeholder="Mín"
                                         />
                                         <span class="sep">–</span>
                                         <input
                                           type="number"
                                           step="0.01"
-                                          class="cell-input-num"
+                                          class="cell-input-num normal-input"
                                           [(ngModel)]="range.max_value"
                                           [ngModelOptions]="{standalone: true}"
-                                          placeholder="Máx Normal"
+                                          placeholder="Máx"
                                         />
-                                        <span class="unit-cell-tag">{{ param.unit }}</span>
+                                        <span class="unit-cell-tag">{{ param.unit || 'uds' }}</span>
                                       </div>
                                     </td>
 
@@ -422,7 +426,7 @@ export interface FormStudyParam {
                                         <input
                                           type="number"
                                           step="0.01"
-                                          class="cell-input-num"
+                                          class="cell-input-num limit-input"
                                           [(ngModel)]="range.critical_high"
                                           [ngModelOptions]="{standalone: true}"
                                           placeholder="Alto"
@@ -437,7 +441,7 @@ export interface FormStudyParam {
                                         <input
                                           type="number"
                                           step="0.01"
-                                          class="cell-input-num"
+                                          class="cell-input-num limit-input"
                                           [(ngModel)]="range.critical_low"
                                           [ngModelOptions]="{standalone: true}"
                                           placeholder="Bajo"
@@ -464,7 +468,7 @@ export interface FormStudyParam {
                                       class="cell-input-text"
                                       [(ngModel)]="range.condition_notes"
                                       [ngModelOptions]="{standalone: true}"
-                                      placeholder="Ej. Hiperuricemia / Hipouricemia"
+                                      placeholder="Ej. Hiperuricemia / Rango habitual"
                                     />
                                   </td>
 
@@ -473,7 +477,7 @@ export interface FormStudyParam {
                                     <button
                                       type="button"
                                       mat-icon-button
-                                      color="warn"
+                                      class="btn-row-delete"
                                       (click)="removeRangeRow(pIdx, rIdx)"
                                       matTooltip="Quitar este límite"
                                     >
@@ -776,106 +780,229 @@ export interface FormStudyParam {
 
     .table-responsive {
       overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    /* Ocultar flechas nativas (spinners) en inputs de numero para evitar recortes de texto */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield;
     }
 
     .ranges-edit-table {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 0.8rem;
 
       th {
-        background: #f1f5f9;
-        color: #475569;
+        background: #f8fafc;
+        color: #334155;
         font-weight: 700;
-        padding: 0.5rem;
+        font-size: 0.775rem;
+        padding: 0.6rem 0.5rem;
         text-align: left;
         border-bottom: 1.5px solid #cbd5e1;
+        white-space: nowrap;
+
+        .th-delete-icon {
+          font-size: 18px;
+          width: 18px;
+          height: 18px;
+          color: #94a3b8;
+          vertical-align: middle;
+        }
+      }
+
+      tbody tr {
+        transition: background-color 0.15s;
+
+        &:hover {
+          background-color: #f8fafc;
+        }
+
+        &:not(:last-child) td {
+          border-bottom: 1px solid #f1f5f9;
+        }
       }
 
       td {
-        padding: 0.45rem 0.5rem;
-        border-bottom: 1px solid #f1f5f9;
+        padding: 0.45rem 0.4rem;
         vertical-align: middle;
       }
     }
 
     .cell-select {
-      height: 32px;
+      height: 34px;
       width: 100%;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
+      min-width: 125px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 6px;
       font-size: 0.775rem;
       font-weight: 600;
+      color: #334155;
       background: #ffffff;
+      padding: 0 0.45rem;
       outline: none;
+      box-sizing: border-box;
+      cursor: pointer;
+      transition: border-color 0.2s;
+
+      &:focus {
+        border-color: #0284c7;
+        box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+      }
     }
 
     .range-inputs-pair {
       display: flex;
       align-items: center;
-      gap: 0.35rem;
+      justify-content: center;
+      gap: 0.25rem;
 
       .sep {
         font-weight: 700;
         color: #94a3b8;
+        user-select: none;
       }
 
       .unit-cell-tag {
         font-size: 0.7rem;
         font-weight: 700;
         color: #047857;
-        margin-left: 0.2rem;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        padding: 0.15rem 0.35rem;
+        border-radius: 4px;
+        white-space: nowrap;
       }
     }
 
     .cell-input-num {
-      height: 32px;
-      width: 70px;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
+      height: 34px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 6px;
       padding: 0 0.35rem;
-      font-size: 0.8rem;
+      font-size: 0.825rem;
       font-weight: 600;
       text-align: center;
+      color: #1e293b;
+      background: #ffffff;
       outline: none;
+      box-sizing: border-box;
+      transition: border-color 0.2s, box-shadow 0.2s;
 
       &:focus {
         border-color: #0284c7;
+        box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+      }
+
+      &::placeholder {
+        color: #94a3b8;
+        font-weight: 500;
+        font-size: 0.75rem;
       }
     }
 
+    .age-input {
+      width: 44px;
+    }
+
+    .normal-input {
+      width: 60px;
+    }
+
+    .limit-input {
+      width: 64px;
+    }
+
     .cell-input-text {
-      height: 32px;
+      height: 34px;
       width: 100%;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
-      padding: 0 0.5rem;
-      font-size: 0.775rem;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0 0.55rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #1e293b;
+      background: #ffffff;
       outline: none;
+      box-sizing: border-box;
+      transition: border-color 0.2s, box-shadow 0.2s;
 
       &:focus {
         border-color: #0284c7;
+        box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+      }
+
+      &::placeholder {
+        color: #94a3b8;
+        font-size: 0.75rem;
       }
     }
 
     .single-limit-input {
       display: flex;
       align-items: center;
+      justify-content: center;
       gap: 0.25rem;
 
       .operator {
-        font-weight: 700;
-        font-size: 0.9rem;
+        font-weight: 800;
+        font-size: 0.95rem;
+        line-height: 1;
+        user-select: none;
       }
 
       &.high {
-        .operator { color: #b45309; }
-        .cell-input-num { border-color: #fde68a; background: #fffbeb; }
+        .operator { color: #d97706; }
+        .cell-input-num {
+          border-color: #fde68a;
+          background: #fffbeb;
+          color: #92400e;
+          &:focus {
+            border-color: #d97706;
+            box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.18);
+          }
+        }
       }
 
       &.low {
-        .operator { color: #0369a1; }
-        .cell-input-num { border-color: #bae6fd; background: #f0f9ff; }
+        .operator { color: #0284c7; }
+        .cell-input-num {
+          border-color: #bae6fd;
+          background: #f0f9ff;
+          color: #0369a1;
+          &:focus {
+            border-color: #0284c7;
+            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18);
+          }
+        }
+      }
+    }
+
+    .btn-row-delete {
+      width: 32px !important;
+      height: 32px !important;
+      line-height: 32px !important;
+      padding: 0 !important;
+      color: #ef4444 !important;
+
+      mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+      }
+
+      &:hover {
+        background-color: #fef2f2 !important;
       }
     }
 
