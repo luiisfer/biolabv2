@@ -64,7 +64,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         <div class="filters-container">
           <!-- Buscador -->
           <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
-            <mat-label>Buscar por código, nombre o tipo de muestra</mat-label>
+            <mat-label>Buscar estudio o muestra</mat-label>
             <input matInput [formControl]="searchControl" placeholder="Ej: Glucosa, EST-0001, Suero..." />
             <mat-icon matPrefix>search</mat-icon>
             @if (searchControl.value) {

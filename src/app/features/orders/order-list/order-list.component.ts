@@ -104,7 +104,7 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
         <form [formGroup]="filterForm" class="filter-form">
           <!-- Búsqueda por texto -->
           <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
-            <mat-label>Buscar por N° Orden o Paciente</mat-label>
+            <mat-label>Buscar orden o paciente</mat-label>
             <input matInput formControlName="search" placeholder="Ej. ORD-0001, Juan Pérez..." />
             <mat-icon matPrefix>search</mat-icon>
             @if (filterForm.get('search')?.value) {
@@ -438,18 +438,18 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
         align-items: center;
 
         .search-field {
-          flex: 1 1 240px;
-          min-width: 220px;
+          flex: 2 1 320px;
+          min-width: 280px;
         }
 
         .select-field {
-          flex: 1 1 170px;
-          min-width: 150px;
+          flex: 1 1 190px;
+          min-width: 180px;
         }
 
         .date-field {
-          flex: 1 1 150px;
-          min-width: 130px;
+          flex: 1 1 160px;
+          min-width: 150px;
         }
 
         .btn-clear {

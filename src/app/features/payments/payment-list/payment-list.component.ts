@@ -141,7 +141,7 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
 
                   <!-- Buscador de texto -->
                   <mat-form-field appearance="outline" class="search-input" subscriptSizing="dynamic">
-                    <mat-label>Buscar por paciente, orden o ref.</mat-label>
+                    <mat-label>Buscar paciente u orden</mat-label>
                     <input matInput formControlName="search" placeholder="Ej. ORD-0001, Carlos..." />
                     <mat-icon matPrefix>search</mat-icon>
                   </mat-form-field>
@@ -311,7 +311,7 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
               <!-- Filtro de Cuentas por Cobrar -->
               <div class="filters-bar">
                 <mat-form-field appearance="outline" class="search-input" subscriptSizing="dynamic">
-                  <mat-label>Buscar orden o paciente con saldo pendiente</mat-label>
+                  <mat-label>Buscar orden o paciente</mat-label>
                   <input matInput [formControl]="receivablesSearchControl" placeholder="Buscar por código, nombre o N° orden..." />
                   <mat-icon matPrefix>search</mat-icon>
                 </mat-form-field>

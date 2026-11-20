@@ -121,7 +121,7 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
 
         <form [formGroup]="filterForm" class="filter-fields-row">
           <mat-form-field appearance="outline" class="search-input" subscriptSizing="dynamic">
-            <mat-label>Buscar por orden, paciente o estudio</mat-label>
+            <mat-label>Buscar orden o estudio</mat-label>
             <input matInput formControlName="search" placeholder="Ej. ORD-0001, Hemograma..." />
             <mat-icon matPrefix>search</mat-icon>
             @if (filterForm.get('search')?.value) {

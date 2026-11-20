@@ -54,7 +54,7 @@ export interface PaymentDialogData {
         @if (!selectedOrder()) {
           <div class="order-search-box">
             <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-              <mat-label>Buscar orden con saldo pendiente (por N° o paciente)</mat-label>
+              <mat-label>Buscar orden con saldo pendiente</mat-label>
               <input matInput [formControl]="orderSearchControl" placeholder="Ej. ORD-0001, Carlos..." />
               <mat-icon matPrefix>search</mat-icon>
             </mat-form-field>

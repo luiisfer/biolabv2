@@ -217,7 +217,7 @@ button[mat-raised-button][color="primary"] {
   }
 }
 
-/* Ajustes de Form Fields para evitar que etiquetas se corten */
+/* Ajustes de Form Fields para evitar que etiquetas se corten o desborden */
 .mat-mdc-form-field {
   .mat-mdc-text-field-wrapper {
     background-color: #ffffff;
@@ -227,8 +227,26 @@ button[mat-raised-button][color="primary"] {
     max-width: calc(100% - 24px) !important;
   }
 
-  .mdc-floating-label {
+  .mdc-floating-label,
+  .mat-mdc-floating-label {
     font-size: 0.85rem !important;
+    max-width: calc(100% - 32px) !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  /* Si tiene icono prefijo (como buscador con lupa), limitar ancho de la etiqueta en reposo */
+  .mdc-text-field--with-leading-icon .mdc-floating-label:not(.mdc-floating-label--float-above) {
+    max-width: calc(100% - 64px) !important;
+  }
+
+  /* Evitar desbordamientos en inputs y selectores */
+  .mat-mdc-input-element,
+  .mat-mdc-select-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Prefix y Suffix de moneda limpios */

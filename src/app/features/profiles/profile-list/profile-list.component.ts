@@ -58,7 +58,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       <div class="filters-card medical-card">
         <div class="filters-container">
           <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
-            <mat-label>Buscar por código o nombre del perfil</mat-label>
+            <mat-label>Buscar perfil clínico</mat-label>
             <input matInput [formControl]="searchControl" placeholder="Ej: Lipídico, PERF-0001, Renal..." />
             <mat-icon matPrefix>search</mat-icon>
             @if (searchControl.value) {

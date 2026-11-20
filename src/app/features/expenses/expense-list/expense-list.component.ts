@@ -102,7 +102,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       <mat-card class="filter-card">
         <form [formGroup]="filterForm" class="filter-form">
           <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
-            <mat-label>Buscar por descripción o notas</mat-label>
+            <mat-label>Buscar gasto o factura</mat-label>
             <input matInput formControlName="search" placeholder="Buscar reactivo, factura..." />
             <mat-icon matPrefix>search</mat-icon>
           </mat-form-field>
