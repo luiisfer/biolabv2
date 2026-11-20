@@ -474,13 +474,14 @@ export class StudyListComponent implements OnInit {
 
   openCreateDialog(): void {
     const dialogRef = this.dialog.open(StudyFormDialogComponent, {
-      width: '680px',
+      width: '940px',
+      maxWidth: '96vw',
       data: {}
     });
 
     dialogRef.afterClosed().subscribe((newStudy: Study | null) => {
       if (newStudy) {
-        this.snackBar.open(`Estudio "${newStudy.name}" agregado al catálogo.`, 'Cerrar', { duration: 3500 });
+        this.snackBar.open(`Estudio "${newStudy.name}" agregado al catálogo con sus límites.`, 'Cerrar', { duration: 3500 });
         this.loadStudies();
       }
     });
@@ -488,13 +489,14 @@ export class StudyListComponent implements OnInit {
 
   openEditDialog(study: Study): void {
     const dialogRef = this.dialog.open(StudyFormDialogComponent, {
-      width: '680px',
+      width: '940px',
+      maxWidth: '96vw',
       data: { study }
     });
 
     dialogRef.afterClosed().subscribe((updated: Study | null) => {
       if (updated) {
-        this.snackBar.open(`Estudio "${updated.name}" actualizado.`, 'Cerrar', { duration: 3500 });
+        this.snackBar.open(`Estudio "${updated.name}" actualizado con sus límites.`, 'Cerrar', { duration: 3500 });
         this.loadStudies();
       }
     });
