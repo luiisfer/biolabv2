@@ -1,6 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
-import { StudyCategory, Study, StudyProfile, ProfileStudy, AllowedGender, PricingMode } from '../models';
+import {
+  StudyCategory,
+  Study,
+  StudyProfile,
+  ProfileStudy,
+  AllowedGender,
+  PricingMode,
+  StudyParameter,
+  ParameterDataType,
+  ReferenceRange
+} from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -500,6 +510,158 @@ export class StudyService {
       const { error } = await this.supabase.client
         .from('study_profiles')
         .update({ is_active })
+        .eq('id', id);
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  // ============================================================================
+  // 4. PARÁMETROS Y VALORES DE REFERENCIA DE ESTUDIOS
+  // ============================================================================
+
+  async getStudyParameters(studyId: string): Promise<StudyParameter[]> {
+    try {
+      const { data, error } = await this.supabase.client
+        .from('study_parameters')
+        .select(`
+          *,
+          reference_ranges(*)
+        `)
+        .eq('study_id', studyId)
+        .order('display_order', { ascending: true });
+
+      if (error || !data) return [];
+      return data as StudyParameter[];
+    } catch {
+      return [];
+    }
+  }
+
+  async createStudyParameter(param: {
+    study_id: string;
+    code: string;
+    name: string;
+    data_type: ParameterDataType;
+    unit?: string;
+    display_order?: number;
+    is_required?: boolean;
+  }): Promise<{ success: boolean; data?: StudyParameter; error?: string }> {
+    try {
+      const { data, error } = await this.supabase.client
+        .from('study_parameters')
+        .insert({
+          study_id: param.study_id,
+          code: param.code.trim().toUpperCase(),
+          name: param.name.trim(),
+          data_type: param.data_type,
+          unit: param.unit?.trim() || null,
+          display_order: param.display_order || 0,
+          is_required: param.is_required !== undefined ? param.is_required : true
+        })
+        .select('*')
+        .single();
+
+      if (error) return { success: false, error: error.message };
+      return { success: true, data: data as StudyParameter };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async updateStudyParameter(id: string, param: {
+    code?: string;
+    name?: string;
+    data_type?: ParameterDataType;
+    unit?: string;
+    display_order?: number;
+    is_required?: boolean;
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const updateData: any = { updated_at: new Date().toISOString() };
+      if (param.code !== undefined) updateData.code = param.code.trim().toUpperCase();
+      if (param.name !== undefined) updateData.name = param.name.trim();
+      if (param.data_type !== undefined) updateData.data_type = param.data_type;
+      if (param.unit !== undefined) updateData.unit = param.unit?.trim() || null;
+      if (param.display_order !== undefined) updateData.display_order = param.display_order;
+      if (param.is_required !== undefined) updateData.is_required = param.is_required;
+
+      const { error } = await this.supabase.client
+        .from('study_parameters')
+        .update(updateData)
+        .eq('id', id);
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async deleteStudyParameter(id: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { error } = await this.supabase.client
+        .from('study_parameters')
+        .delete()
+        .eq('id', id);
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async createReferenceRange(range: {
+    parameter_id: string;
+    gender: AllowedGender;
+    age_min_years: number;
+    age_max_years: number;
+    min_value?: number | null;
+    max_value?: number | null;
+    critical_low?: number | null;
+    critical_high?: number | null;
+    expected_text?: string | null;
+    unit?: string;
+    analytical_method?: string;
+    condition_notes?: string;
+  }): Promise<{ success: boolean; data?: ReferenceRange; error?: string }> {
+    try {
+      const { data, error } = await this.supabase.client
+        .from('reference_ranges')
+        .insert({
+          parameter_id: range.parameter_id,
+          gender: range.gender || 'AMBOS',
+          age_min_years: range.age_min_years ?? 0,
+          age_max_years: range.age_max_years ?? 120,
+          min_value: range.min_value !== undefined && range.min_value !== null ? Number(range.min_value) : null,
+          max_value: range.max_value !== undefined && range.max_value !== null ? Number(range.max_value) : null,
+          critical_low: range.critical_low !== undefined && range.critical_low !== null ? Number(range.critical_low) : null,
+          critical_high: range.critical_high !== undefined && range.critical_high !== null ? Number(range.critical_high) : null,
+          expected_text: range.expected_text?.trim() || null,
+          unit: range.unit?.trim() || null,
+          analytical_method: range.analytical_method?.trim() || null,
+          condition_notes: range.condition_notes?.trim() || null,
+          is_active: true
+        })
+        .select('*')
+        .single();
+
+      if (error) return { success: false, error: error.message };
+      return { success: true, data: data as ReferenceRange };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async deleteReferenceRange(id: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { error } = await this.supabase.client
+        .from('reference_ranges')
+        .delete()
         .eq('id', id);
 
       if (error) return { success: false, error: error.message };

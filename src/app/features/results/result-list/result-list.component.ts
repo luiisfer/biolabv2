@@ -1,0 +1,745 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { RouterModule } from '@angular/router';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { MatCardModule } from '@angular/material/card';
+import { MatTableModule } from '@angular/material/table';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ResultService } from '../../../core/services/result.service';
+import { PdfService } from '../../../core/services/pdf.service';
+import { SupabaseService } from '../../../core/services/supabase.service';
+import { TestStatus } from '../../../core/models';
+import { ResultEntryDialogComponent } from '../result-entry-dialog/result-entry-dialog.component';
+import { ResultValidateDialogComponent } from '../result-validate-dialog/result-validate-dialog.component';
+
+@Component({
+  selector: 'app-result-list',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RouterModule,
+    ReactiveFormsModule,
+    MatCardModule,
+    MatTableModule,
+    MatPaginatorModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    MatButtonModule,
+    MatIconModule,
+    MatChipsModule,
+    MatTooltipModule,
+    MatDialogModule,
+    MatSnackBarModule,
+    MatProgressSpinnerModule
+  ],
+  template: `
+    <div class="results-page">
+      <!-- Encabezado Principal -->
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Resultados y Validación de Laboratorio</h1>
+          <p class="page-subtitle">Ingreso de parámetros analíticos, control de alertas y certificación médica</p>
+        </div>
+      </div>
+
+      <!-- Tarjetas de Métricas -->
+      <div class="metrics-grid">
+        <mat-card class="metric-card">
+          <div class="metric-icon gray">
+            <mat-icon>hourglass_top</mat-icon>
+          </div>
+          <div class="metric-info">
+            <span class="metric-value">{{ pendingCount() }}</span>
+            <span class="metric-label">Pendientes de Muestra</span>
+          </div>
+        </mat-card>
+
+        <mat-card class="metric-card">
+          <div class="metric-icon indigo">
+            <mat-icon>biotech</mat-icon>
+          </div>
+          <div class="metric-info">
+            <span class="metric-value">{{ inProcessCount() }}</span>
+            <span class="metric-label">En Proceso / Borrador</span>
+          </div>
+        </mat-card>
+
+        <mat-card class="metric-card">
+          <div class="metric-icon amber">
+            <mat-icon>assignment_turned_in</mat-icon>
+          </div>
+          <div class="metric-info">
+            <span class="metric-value">{{ readyToValidateCount() }}</span>
+            <span class="metric-label">Listos para Validar</span>
+          </div>
+        </mat-card>
+
+        <mat-card class="metric-card">
+          <div class="metric-icon green">
+            <mat-icon>verified</mat-icon>
+          </div>
+          <div class="metric-info">
+            <span class="metric-value">{{ validatedCount() }}</span>
+            <span class="metric-label">Validados y Certificados</span>
+          </div>
+        </mat-card>
+      </div>
+
+      <!-- Barra de Filtros y Estados -->
+      <mat-card class="filter-card">
+        <div class="filters-top-row">
+          <div class="status-quick-pills">
+            <button type="button" mat-stroked-button [class.active-pill]="activeStatusFilter() === ''" (click)="setStatusFilter('')">
+              Todos
+            </button>
+            <button type="button" mat-stroked-button [class.active-pill]="activeStatusFilter() === 'PENDIENTE'" (click)="setStatusFilter('PENDIENTE')">
+              Pendientes
+            </button>
+            <button type="button" mat-stroked-button [class.active-pill]="activeStatusFilter() === 'EN_PROCESO'" (click)="setStatusFilter('EN_PROCESO')">
+              En Proceso
+            </button>
+            <button type="button" mat-stroked-button [class.active-pill]="activeStatusFilter() === 'COMPLETADO'" (click)="setStatusFilter('COMPLETADO')">
+              Por Validar
+            </button>
+            <button type="button" mat-stroked-button [class.active-pill]="activeStatusFilter() === 'VALIDADO'" (click)="setStatusFilter('VALIDADO')">
+              Validados
+            </button>
+          </div>
+        </div>
+
+        <form [formGroup]="filterForm" class="filter-fields-row">
+          <mat-form-field appearance="outline" class="search-input" subscriptSizing="dynamic">
+            <mat-label>Buscar por orden, paciente o estudio</mat-label>
+            <input matInput formControlName="search" placeholder="Ej. ORD-0001, Hemograma..." />
+            <mat-icon matPrefix>search</mat-icon>
+            @if (filterForm.get('search')?.value) {
+              <button mat-icon-button matSuffix (click)="filterForm.get('search')?.setValue('')" type="button">
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="date-input" subscriptSizing="dynamic">
+            <mat-label>Fecha Desde</mat-label>
+            <input matInput type="date" formControlName="startDate" />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="date-input" subscriptSizing="dynamic">
+            <mat-label>Fecha Hasta</mat-label>
+            <input matInput type="date" formControlName="endDate" />
+          </mat-form-field>
+
+          <button mat-button color="warn" type="button" (click)="resetFilters()">
+            <mat-icon>restart_alt</mat-icon> Limpiar
+          </button>
+        </form>
+      </mat-card>
+
+      <!-- Tabla de Estudios y Resultados -->
+      <mat-card class="table-card">
+        @if (isLoading()) {
+          <div class="loading-overlay">
+            <mat-progress-spinner diameter="40" mode="indeterminate"></mat-progress-spinner>
+            <span>Cargando cola analítica...</span>
+          </div>
+        }
+
+        <div class="table-container">
+          <table mat-table [dataSource]="orderTests()" class="results-table">
+            <!-- N° Orden -->
+            <ng-container matColumnDef="order">
+              <th mat-header-cell *matHeaderCellDef>N° Orden</th>
+              <td mat-cell *matCellDef="let row">
+                <a [routerLink]="['/orders', row.order_id]" class="order-link-pill">
+                  {{ row.order?.order_number || '--' }}
+                </a>
+              </td>
+            </ng-container>
+
+            <!-- Fecha de Ingreso -->
+            <ng-container matColumnDef="date">
+              <th mat-header-cell *matHeaderCellDef>Fecha Ingreso</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="date-stack">
+                  <span class="d-main">{{ row.order?.created_at | date:'dd/MM/yyyy' }}</span>
+                  <span class="d-sub">{{ row.order?.created_at | date:'HH:mm' }}</span>
+                </div>
+              </td>
+            </ng-container>
+
+            <!-- Paciente -->
+            <ng-container matColumnDef="patient">
+              <th mat-header-cell *matHeaderCellDef>Paciente</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="patient-stack">
+                  <strong>{{ row.order?.patient?.last_names }}, {{ row.order?.patient?.first_names }}</strong>
+                  <span class="patient-meta">
+                    {{ calculateAge(row.order?.patient?.birth_date) }} años •
+                    {{ row.order?.patient?.gender === 'M' ? 'Masc.' : 'Fem.' }} •
+                    {{ row.order?.patient?.code }}
+                  </span>
+                </div>
+              </td>
+            </ng-container>
+
+            <!-- Estudio a Procesar -->
+            <ng-container matColumnDef="study">
+              <th mat-header-cell *matHeaderCellDef>Estudio / Muestra</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="study-stack">
+                  <strong class="study-name">{{ row.study?.name }}</strong>
+                  <span class="sample-tag">
+                    <mat-icon>science</mat-icon> {{ row.study?.sample_type }}
+                  </span>
+                </div>
+              </td>
+            </ng-container>
+
+            <!-- Estado del Análisis -->
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>Estado Clínico</th>
+              <td mat-cell *matCellDef="let row">
+                <span class="status-badge" [ngClass]="getStatusBadgeClass(row.status)">
+                  {{ row.status }}
+                </span>
+              </td>
+            </ng-container>
+
+            <!-- Técnico / Validador -->
+            <ng-container matColumnDef="staff">
+              <th mat-header-cell *matHeaderCellDef>Trazabilidad</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="staff-stack">
+                  @if (row.results?.[0]?.technician?.full_name) {
+                    <span class="staff-row">
+                      <mat-icon>person</mat-icon> Téc: {{ row.results?.[0]?.technician?.full_name }}
+                    </span>
+                  }
+                  @if (row.validator?.full_name || row.results?.[0]?.validator?.full_name) {
+                    <span class="staff-row text-green">
+                      <mat-icon>verified</mat-icon> Val: {{ row.validator?.full_name || row.results?.[0]?.validator?.full_name }}
+                    </span>
+                  }
+                  @if (row.results?.[0]?.version && row.results?.[0]?.version > 1) {
+                    <span class="version-pill">v{{ row.results?.[0]?.version }}</span>
+                  }
+                </div>
+              </td>
+            </ng-container>
+
+            <!-- Acciones -->
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef class="text-center">Acciones</th>
+              <td mat-cell *matCellDef="let row" class="text-center actions-col">
+                <!-- Botón de Ingreso de Resultados -->
+                @if (row.status === 'PENDIENTE' || row.status === 'EN_PROCESO') {
+                  <button mat-flat-button color="primary" class="btn-action-primary" (click)="openResultEntry(row)">
+                    <mat-icon>edit_note</mat-icon> Ingresar
+                  </button>
+                } @else if (row.status === 'COMPLETADO') {
+                  <button mat-flat-button color="accent" class="btn-action-accent" (click)="openValidateDialog(row)">
+                    <mat-icon>verified</mat-icon> Validar
+                  </button>
+                  <button mat-icon-button (click)="openResultEntry(row)" matTooltip="Ver o Editar Valores">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                } @else if (row.status === 'VALIDADO') {
+                  <button mat-stroked-button color="primary" class="btn-action-view" (click)="openResultEntry(row)" matTooltip="Ver o Corregir">
+                    <mat-icon>visibility</mat-icon> Ver
+                  </button>
+                }
+
+                <!-- Descarga de Informe PDF Oficial -->
+                <button mat-icon-button color="primary" (click)="downloadReport(row)" matTooltip="Descargar Informe de Resultados (PDF)">
+                  <mat-icon>picture_as_pdf</mat-icon>
+                </button>
+                <button mat-icon-button (click)="printReport(row)" matTooltip="Imprimir Informe">
+                  <mat-icon>print</mat-icon>
+                </button>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="row-hover"></tr>
+
+            <tr class="mat-row" *matNoDataRow>
+              <td class="mat-cell empty-table" [attr.colspan]="displayedColumns.length">
+                <div class="empty-state">
+                  <mat-icon>biotech</mat-icon>
+                  <p class="empty-title">No hay estudios en la cola de trabajo</p>
+                  <p class="empty-sub">Ajuste los filtros de estado o busque por número de orden.</p>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <mat-paginator
+          [length]="totalCount()"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="[10, 25, 50]"
+          (page)="onPageChange($event)"
+          showFirstLastButtons>
+        </mat-paginator>
+      </mat-card>
+    </div>
+  `,
+  styles: [`
+    .results-page {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .page-header {
+      .page-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: var(--biolab-text-main);
+        margin: 0;
+      }
+      .page-subtitle {
+        font-size: 0.9rem;
+        color: var(--biolab-text-muted);
+        margin: 0.25rem 0 0;
+      }
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+
+      .metric-card {
+        padding: 1.15rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        border: 1px solid var(--biolab-border);
+        background: #ffffff;
+
+        .metric-icon {
+          width: 48px;
+          height: 48px;
+          border-radius: 10px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+
+          mat-icon { font-size: 26px; width: 26px; height: 26px; }
+
+          &.gray { background: #f1f5f9; color: #64748b; }
+          &.indigo { background: #e0e7ff; color: #4338ca; }
+          &.amber { background: #fef3c7; color: #d97706; }
+          &.green { background: #dcfce7; color: #16a34a; }
+        }
+
+        .metric-info {
+          display: flex;
+          flex-direction: column;
+
+          .metric-value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--biolab-text-main);
+            line-height: 1.2;
+          }
+          .metric-label {
+            font-size: 0.775rem;
+            color: var(--biolab-text-muted);
+            margin-top: 2px;
+          }
+        }
+      }
+    }
+
+    .filter-card {
+      padding: 1rem 1.25rem;
+      border: 1px solid var(--biolab-border);
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+
+      .status-quick-pills {
+        display: flex;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+
+        button {
+          height: 36px;
+          font-size: 0.8rem;
+          font-weight: 600;
+
+          &.active-pill {
+            background: #0284c7;
+            color: #ffffff;
+          }
+        }
+      }
+
+      .filter-fields-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+
+        .search-input { flex: 1 1 240px; min-width: 200px; }
+        .date-input { flex: 1 1 140px; min-width: 130px; }
+      }
+    }
+
+    .table-card {
+      border: 1px solid var(--biolab-border);
+      background: #ffffff;
+      overflow: hidden;
+      position: relative;
+
+      .loading-overlay {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(255, 255, 255, 0.75);
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        color: var(--biolab-text-muted);
+      }
+
+      .table-container { overflow-x: auto; }
+
+      .results-table {
+        width: 100%;
+
+        th.mat-header-cell {
+          background: #f8fafc;
+          color: var(--biolab-text-main);
+          font-weight: 700;
+          font-size: 0.825rem;
+          border-bottom: 2px solid var(--biolab-border);
+          padding: 0.75rem 1rem;
+        }
+
+        td.mat-cell {
+          padding: 0.75rem 1rem;
+          border-bottom: 1px solid #f1f5f9;
+          font-size: 0.875rem;
+        }
+
+        .row-hover:hover {
+          background-color: #f8fafc;
+        }
+      }
+    }
+
+    .order-link-pill {
+      font-family: monospace;
+      font-weight: 700;
+      color: #0284c7;
+      text-decoration: none;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+
+      &:hover {
+        background: #0284c7;
+        color: #ffffff;
+      }
+    }
+
+    .date-stack, .patient-stack, .study-stack, .staff-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+
+      .d-main, .study-name { font-weight: 600; color: var(--biolab-text-main); }
+      .d-sub, .patient-meta { font-size: 0.75rem; color: var(--biolab-text-muted); }
+    }
+
+    .sample-tag {
+      font-size: 0.725rem;
+      background: #f1f5f9;
+      color: #334155;
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      width: fit-content;
+
+      mat-icon { font-size: 13px; width: 13px; height: 13px; }
+    }
+
+    .staff-row {
+      font-size: 0.725rem;
+      color: var(--biolab-text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      mat-icon { font-size: 13px; width: 13px; height: 13px; }
+
+      &.text-green { color: #15803d; font-weight: 600; }
+    }
+
+    .version-pill {
+      font-size: 0.65rem;
+      background: #e0e7ff;
+      color: #4338ca;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 3px;
+      width: fit-content;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 0.725rem;
+      font-weight: 700;
+      text-transform: uppercase;
+
+      &.st-pendiente { background: #f1f5f9; color: #475569; }
+      &.st-en-proceso { background: #e0e7ff; color: #4338ca; }
+      &.st-completado { background: #fef3c7; color: #b45309; }
+      &.st-validado { background: #dcfce7; color: #15803d; }
+      &.st-entregado { background: #f3e8ff; color: #7e22ce; }
+    }
+
+    .actions-col {
+      white-space: nowrap;
+
+      .btn-action-primary, .btn-action-accent, .btn-action-view {
+        height: 32px;
+        font-size: 0.775rem;
+        font-weight: 600;
+        margin-right: 4px;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+    }
+
+    .empty-state {
+      padding: 3rem 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+      text-align: center;
+
+      mat-icon { font-size: 44px; width: 44px; height: 44px; color: #94a3b8; }
+      .empty-title { font-weight: 700; font-size: 1rem; color: var(--biolab-text-main); margin: 0.5rem 0 0; }
+      .empty-sub { font-size: 0.85rem; color: var(--biolab-text-muted); margin: 0; }
+    }
+  `]
+})
+export class ResultListComponent implements OnInit {
+  private resultService = inject(ResultService);
+  private pdfService = inject(PdfService);
+  private supabase = inject(SupabaseService);
+  private dialog = inject(MatDialog);
+  private snackBar = inject(MatSnackBar);
+
+  readonly displayedColumns: string[] = [
+    'order',
+    'date',
+    'patient',
+    'study',
+    'status',
+    'staff',
+    'actions'
+  ];
+
+  readonly orderTests = signal<any[]>([]);
+  readonly isLoading = signal<boolean>(false);
+  readonly totalCount = signal<number>(0);
+
+  pageSize = 10;
+  currentPage = 0;
+
+  // Métricas
+  readonly pendingCount = signal<number>(0);
+  readonly inProcessCount = signal<number>(0);
+  readonly readyToValidateCount = signal<number>(0);
+  readonly validatedCount = signal<number>(0);
+
+  readonly activeStatusFilter = signal<TestStatus | ''>('');
+
+  readonly filterForm = new FormGroup({
+    search: new FormControl(''),
+    startDate: new FormControl(''),
+    endDate: new FormControl('')
+  });
+
+  ngOnInit(): void {
+    this.loadTests();
+
+    this.filterForm.valueChanges
+      .pipe(debounceTime(350), distinctUntilChanged((p, c) => JSON.stringify(p) === JSON.stringify(c)))
+      .subscribe(() => {
+        this.currentPage = 0;
+        this.loadTests();
+      });
+  }
+
+  async loadTests(): Promise<void> {
+    this.isLoading.set(true);
+    try {
+      const f = this.filterForm.value;
+      const res = await this.resultService.getOrderTests({
+        status: (this.activeStatusFilter() as TestStatus) || undefined,
+        search: f.search || undefined,
+        startDate: f.startDate || undefined,
+        endDate: f.endDate || undefined,
+        limit: this.pageSize,
+        offset: this.currentPage * this.pageSize
+      });
+
+      this.orderTests.set(res.data);
+      this.totalCount.set(res.count);
+
+      // Calcular métricas
+      this.pendingCount.set(res.data.filter(t => t.status === 'PENDIENTE').length);
+      this.inProcessCount.set(res.data.filter(t => t.status === 'EN_PROCESO').length);
+      this.readyToValidateCount.set(res.data.filter(t => t.status === 'COMPLETADO').length);
+      this.validatedCount.set(res.data.filter(t => t.status === 'VALIDADO').length);
+    } catch (err: any) {
+      this.snackBar.open('Error al consultar pruebas: ' + err.message, 'Cerrar', { duration: 4000 });
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  setStatusFilter(status: TestStatus | ''): void {
+    this.activeStatusFilter.set(status);
+    this.currentPage = 0;
+    this.loadTests();
+  }
+
+  onPageChange(event: PageEvent): void {
+    this.currentPage = event.pageIndex;
+    this.pageSize = event.pageSize;
+    this.loadTests();
+  }
+
+  resetFilters(): void {
+    this.activeStatusFilter.set('');
+    this.filterForm.reset({
+      search: '',
+      startDate: '',
+      endDate: ''
+    });
+  }
+
+  calculateAge(birthDate?: string): number {
+    return this.resultService.calculateAge(birthDate);
+  }
+
+  openResultEntry(row: any): void {
+    const dialogRef = this.dialog.open(ResultEntryDialogComponent, {
+      width: '840px',
+      data: { orderTestId: row.id }
+    });
+
+    dialogRef.afterClosed().subscribe(res => {
+      if (res?.success) {
+        this.loadTests();
+      }
+    });
+  }
+
+  openValidateDialog(row: any): void {
+    const latestResult = row.results?.find((r: any) => r.is_latest) || row.results?.[0];
+    if (!latestResult) {
+      this.openResultEntry(row);
+      return;
+    }
+
+    const dialogRef = this.dialog.open(ResultValidateDialogComponent, {
+      width: '500px',
+      data: {
+        orderTestId: row.id,
+        resultId: latestResult.id,
+        studyName: row.study?.name,
+        patientName: `${row.order?.patient?.last_names}, ${row.order?.patient?.first_names}`
+      }
+    });
+
+    dialogRef.afterClosed().subscribe(res => {
+      if (res?.success) {
+        this.loadTests();
+      }
+    });
+  }
+
+  async downloadReport(row: any): Promise<void> {
+    try {
+      const reportData = await this.resultService.getOrderResultsForReport(row.order_id);
+      if (!reportData.order) {
+        this.snackBar.open('No se pudo recuperar la información de la orden.', 'Cerrar', { duration: 3000 });
+        return;
+      }
+
+      const doc = await this.pdfService.generateClinicalReportPdf(
+        reportData.order,
+        reportData.tests,
+        reportData.tests[0]?.validator || this.supabase.currentUser()
+      );
+
+      doc.save(`Informe_Clinico_${reportData.order.order_number}.pdf`);
+      this.snackBar.open('Informe clínico descargado exitosamente.', 'OK', { duration: 2500 });
+    } catch (err: any) {
+      this.snackBar.open('Error generando informe PDF: ' + err.message, 'Cerrar', { duration: 4000 });
+    }
+  }
+
+  async printReport(row: any): Promise<void> {
+    try {
+      const reportData = await this.resultService.getOrderResultsForReport(row.order_id);
+      if (!reportData.order) {
+        this.snackBar.open('No se pudo recuperar la orden.', 'Cerrar', { duration: 3000 });
+        return;
+      }
+
+      const doc = await this.pdfService.generateClinicalReportPdf(
+        reportData.order,
+        reportData.tests,
+        reportData.tests[0]?.validator || this.supabase.currentUser()
+      );
+
+      const blobUrl = doc.output('bloburl');
+      window.open(blobUrl, '_blank');
+    } catch (err: any) {
+      this.snackBar.open('Error al abrir vista de impresión.', 'Cerrar', { duration: 3000 });
+    }
+  }
+
+  getStatusBadgeClass(status: string): string {
+    switch (status) {
+      case 'PENDIENTE': return 'st-pendiente';
+      case 'EN_PROCESO': return 'st-en-proceso';
+      case 'COMPLETADO': return 'st-completado';
+      case 'VALIDADO': return 'st-validado';
+      case 'ENTREGADO': return 'st-entregado';
+      default: return 'st-pendiente';
+    }
+  }
+}

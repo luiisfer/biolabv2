@@ -1,0 +1,543 @@
+import { Injectable, inject } from '@angular/core';
+import { SupabaseService } from './supabase.service';
+import {
+  ClinicalResult,
+  ResultValue,
+  ResultStatus,
+  ResultIndicator,
+  SaveResultPayload,
+  StudyParameter,
+  ReferenceRange,
+  OrderTest,
+  TestStatus
+} from '../models';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class ResultService {
+  private supabase = inject(SupabaseService);
+
+  /**
+   * Calcular edad exacta en años a partir de fecha de nacimiento
+   */
+  calculateAge(birthDate?: string | null): number {
+    if (!birthDate) return 0;
+    const today = new Date();
+    const birth = new Date(birthDate);
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+      age--;
+    }
+    return Math.max(0, age);
+  }
+
+  /**
+   * Identificar automáticamente el rango de referencia que corresponde a la edad y sexo del paciente
+   */
+  matchReferenceRange(param: StudyParameter, patientAge: number, patientGender: string): ReferenceRange | null {
+    if (!param.reference_ranges || param.reference_ranges.length === 0) return null;
+
+    // 1. Filtrar por sexo y edad
+    const matched = param.reference_ranges.find(r => {
+      const matchGender = r.gender === 'AMBOS' || r.gender === patientGender;
+      const matchAge = patientAge >= r.age_min_years && patientAge <= r.age_max_years;
+      return matchGender && matchAge && r.is_active;
+    });
+
+    if (matched) return matched;
+
+    // 2. Si no hubo coincidencia exacta de edad, buscar rango general para el sexo o ambos
+    return param.reference_ranges.find(r => (r.gender === 'AMBOS' || r.gender === patientGender) && r.is_active) || null;
+  }
+
+  /**
+   * Evaluar indicador clínico (NORMAL, BAJO, ALTO, CRÍTICO)
+   */
+  evaluateIndicator(value: any, param: StudyParameter, range?: ReferenceRange | null): ResultIndicator {
+    if (value === null || value === undefined || value === '') {
+      return 'NO_APLICA';
+    }
+
+    if (param.data_type === 'NUMERIC') {
+      const num = Number(value);
+      if (isNaN(num)) return 'NO_APLICA';
+
+      if (range) {
+        // Alertas Críticas
+        if (range.critical_low !== null && range.critical_low !== undefined && num <= range.critical_low) {
+          return 'CRITICO';
+        }
+        if (range.critical_high !== null && range.critical_high !== undefined && num >= range.critical_high) {
+          return 'CRITICO';
+        }
+
+        // Rangos Normales
+        if (range.min_value !== null && range.min_value !== undefined && num < range.min_value) {
+          return 'BAJO';
+        }
+        if (range.max_value !== null && range.max_value !== undefined && num > range.max_value) {
+          return 'ALTO';
+        }
+
+        return 'NORMAL';
+      }
+      return 'NORMAL';
+    }
+
+    if (param.data_type === 'POSITIVE_NEGATIVE') {
+      const str = String(value).toUpperCase().trim();
+      if (str === 'POSITIVO' || str === 'POSITIVE') {
+        return 'ALTO'; // o reactivo anormal
+      }
+      return 'NORMAL';
+    }
+
+    if (param.data_type === 'REACTIVE_NON_REACTIVE') {
+      const str = String(value).toUpperCase().trim();
+      if (str === 'REACTIVO' || str === 'REACTIVE') {
+        return 'ALTO';
+      }
+      return 'NORMAL';
+    }
+
+    return 'NORMAL';
+  }
+
+  /**
+   * Consultar cola de trabajo de estudios clínicos
+   */
+  async getOrderTests(options?: {
+    status?: TestStatus;
+    search?: string;
+    orderId?: string;
+    patientId?: string;
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: any[]; count: number; error?: string }> {
+    try {
+      let query = this.supabase.client
+        .from('order_tests')
+        .select(`
+          *,
+          study:studies(*),
+          order:orders(
+            id, order_number, created_at, test_status, payment_status,
+            patient:patients(id, code, first_names, last_names, gender, birth_date, identification_document, phone)
+          ),
+          results(
+            id, version, status, is_latest, technician_id, validated_by, validation_date, technician_notes, validation_notes, created_at,
+            values:result_values(
+              id, parameter_id, numeric_value, text_value, qualitative_value, indicator, notes, reference_range_id
+            ),
+            technician:user_profiles!technician_id(id, full_name),
+            validator:user_profiles!validated_by(id, full_name)
+          )
+        `, { count: 'exact' });
+
+      if (options?.status) {
+        query = query.eq('status', options.status);
+      }
+
+      if (options?.orderId) {
+        query = query.eq('order_id', options.orderId);
+      }
+
+      if (options?.startDate) {
+        query = query.gte('created_at', `${options.startDate}T00:00:00Z`);
+      }
+
+      if (options?.endDate) {
+        query = query.lte('created_at', `${options.endDate}T23:59:59Z`);
+      }
+
+      if (options?.search && options.search.trim()) {
+        const term = options.search.trim();
+        const { data: matchedOrders } = await this.supabase.client
+          .from('orders')
+          .select('id')
+          .ilike('order_number', `%${term}%`);
+
+        const { data: matchedPatients } = await this.supabase.client
+          .from('patients')
+          .select('id')
+          .or(`first_names.ilike.%${term}%,last_names.ilike.%${term}%,code.ilike.%${term}%`);
+
+        const orderIds = matchedOrders?.map(o => o.id) || [];
+        const patientIds = matchedPatients?.map(p => p.id) || [];
+
+        const orClauses: string[] = [];
+        if (orderIds.length > 0) orClauses.push(`order_id.in.(${orderIds.join(',')})`);
+
+        if (patientIds.length > 0) {
+          // Obtener ordenes de esos pacientes
+          const { data: pOrders } = await this.supabase.client
+            .from('orders')
+            .select('id')
+            .in('patient_id', patientIds);
+          const pOrderIds = pOrders?.map(o => o.id) || [];
+          if (pOrderIds.length > 0) orClauses.push(`order_id.in.(${pOrderIds.join(',')})`);
+        }
+
+        if (orClauses.length > 0) {
+          query = query.or(orClauses.join(','));
+        }
+      }
+
+      query = query.order('created_at', { ascending: false });
+
+      if (options?.limit) {
+        const from = options.offset || 0;
+        const to = from + options.limit - 1;
+        query = query.range(from, to);
+      }
+
+      const { data, count, error } = await query;
+      if (error) {
+        return { data: [], count: 0, error: error.message };
+      }
+
+      return { data: data || [], count: count || 0 };
+    } catch (err: any) {
+      return { data: [], count: 0, error: err.message };
+    }
+  }
+
+  /**
+   * Obtener detalle completo de un estudio con sus parámetros y valores de referencia
+   */
+  async getOrderTestById(orderTestId: string): Promise<any | null> {
+    try {
+      const { data, error } = await this.supabase.client
+        .from('order_tests')
+        .select(`
+          *,
+          study:studies(
+            *,
+            parameters:study_parameters(
+              *,
+              reference_ranges(*)
+            )
+          ),
+          order:orders(
+            *,
+            patient:patients(*)
+          ),
+          results(
+            *,
+            values:result_values(
+              *,
+              parameter:study_parameters(*),
+              reference_range:reference_ranges(*)
+            ),
+            technician:user_profiles!technician_id(id, full_name, email),
+            validator:user_profiles!validated_by(id, full_name, license_number)
+          )
+        `)
+        .eq('id', orderTestId)
+        .single();
+
+      if (error || !data) return null;
+
+      // Ordenar parámetros por display_order
+      if (data.study?.parameters) {
+        data.study.parameters.sort((a: any, b: any) => (a.display_order || 0) - (b.display_order || 0));
+      }
+
+      // Ordenar resultados por versión descendente
+      if (data.results) {
+        data.results.sort((a: any, b: any) => (b.version || 0) - (a.version || 0));
+      }
+
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Guardar resultado clínico (Borrador, Completado o Validado)
+   */
+  async saveResult(payload: SaveResultPayload): Promise<{ success: boolean; resultId?: string; error?: string }> {
+    try {
+      const user = this.supabase.currentUser();
+      if (!user) return { success: false, error: 'Usuario no autenticado.' };
+
+      // 1. Verificar si ya existe una versión previa
+      const { data: existingResults } = await this.supabase.client
+        .from('results')
+        .select('*')
+        .eq('order_test_id', payload.order_test_id)
+        .order('version', { ascending: false });
+
+      const latest = existingResults?.find(r => r.is_latest) || existingResults?.[0];
+      let targetResultId: string;
+      let targetVersion = 1;
+
+      // Si el último ya estaba VALIDADO y se requiere una corrección, creamos una nueva versión
+      if (latest && latest.status === 'VALIDADO') {
+        targetVersion = (latest.version || 1) + 1;
+
+        // Desactivar is_latest de la versión anterior
+        await this.supabase.client
+          .from('results')
+          .update({ is_latest: false })
+          .eq('id', latest.id);
+
+        const { data: newResult, error: insertErr } = await this.supabase.client
+          .from('results')
+          .insert({
+            order_test_id: payload.order_test_id,
+            version: targetVersion,
+            status: payload.status,
+            technician_id: user.id,
+            technician_notes: payload.technician_notes || null,
+            validation_notes: payload.validation_notes || null,
+            is_latest: true,
+            previous_version_id: latest.id,
+            validated_by: payload.status === 'VALIDADO' ? user.id : null,
+            validation_date: payload.status === 'VALIDADO' ? new Date().toISOString() : null
+          })
+          .select('id')
+          .single();
+
+        if (insertErr || !newResult) {
+          return { success: false, error: insertErr?.message || 'Error al crear versión corregida.' };
+        }
+        targetResultId = newResult.id;
+      } else if (latest) {
+        // Actualizar el resultado en borrador o completado existente
+        targetResultId = latest.id;
+        const updateData: any = {
+          status: payload.status,
+          technician_notes: payload.technician_notes || null,
+          validation_notes: payload.validation_notes || null,
+          updated_at: new Date().toISOString()
+        };
+
+        if (payload.status === 'VALIDADO') {
+          updateData.validated_by = user.id;
+          updateData.validation_date = new Date().toISOString();
+        }
+
+        await this.supabase.client
+          .from('results')
+          .update(updateData)
+          .eq('id', targetResultId);
+
+        // Borrar valores anteriores para reinsertar actualizados
+        await this.supabase.client
+          .from('result_values')
+          .delete()
+          .eq('result_id', targetResultId);
+      } else {
+        // Crear primer resultado versión 1
+        const { data: newResult, error: insertErr } = await this.supabase.client
+          .from('results')
+          .insert({
+            order_test_id: payload.order_test_id,
+            version: 1,
+            status: payload.status,
+            technician_id: user.id,
+            technician_notes: payload.technician_notes || null,
+            validation_notes: payload.validation_notes || null,
+            is_latest: true,
+            validated_by: payload.status === 'VALIDADO' ? user.id : null,
+            validation_date: payload.status === 'VALIDADO' ? new Date().toISOString() : null
+          })
+          .select('id')
+          .single();
+
+        if (insertErr || !newResult) {
+          return { success: false, error: insertErr?.message || 'Error al crear resultado.' };
+        }
+        targetResultId = newResult.id;
+      }
+
+      // 2. Insertar valores analíticos en result_values
+      if (payload.values && payload.values.length > 0) {
+        const valuesToInsert = payload.values.map(v => ({
+          result_id: targetResultId,
+          parameter_id: v.parameter_id,
+          numeric_value: v.numeric_value !== undefined && v.numeric_value !== null ? Number(v.numeric_value) : null,
+          text_value: v.text_value || null,
+          qualitative_value: v.qualitative_value || null,
+          reference_range_id: v.reference_range_id || null,
+          indicator: v.indicator || 'NORMAL',
+          notes: v.notes || null
+        }));
+
+        const { error: valErr } = await this.supabase.client
+          .from('result_values')
+          .insert(valuesToInsert);
+
+        if (valErr) {
+          return { success: false, error: valErr.message };
+        }
+      }
+
+      // 3. Actualizar estado de order_tests
+      let testStatus: TestStatus = 'EN_PROCESO';
+      if (payload.status === 'COMPLETADO') testStatus = 'COMPLETADO';
+      if (payload.status === 'VALIDADO') testStatus = 'VALIDADO';
+
+      const orderTestUpdate: any = {
+        status: testStatus,
+        updated_at: new Date().toISOString()
+      };
+      if (payload.status === 'COMPLETADO') {
+        orderTestUpdate.completed_at = new Date().toISOString();
+      }
+      if (payload.status === 'VALIDADO') {
+        orderTestUpdate.validated_at = new Date().toISOString();
+        orderTestUpdate.validated_by = user.id;
+      }
+
+      await this.supabase.client
+        .from('order_tests')
+        .update(orderTestUpdate)
+        .eq('id', payload.order_test_id);
+
+      // 4. Comprobar si todos los estudios de la orden están listos o validados
+      await this.updateOrderAggregateStatus(payload.order_test_id);
+
+      return { success: true, resultId: targetResultId };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * Validar resultado formalmente por profesional facultativo
+   */
+  async validateResult(orderTestId: string, resultId: string, validationNotes?: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const user = this.supabase.currentUser();
+      if (!user) return { success: false, error: 'Usuario no autenticado.' };
+
+      const now = new Date().toISOString();
+
+      // Actualizar resultado
+      const { error: rErr } = await this.supabase.client
+        .from('results')
+        .update({
+          status: 'VALIDADO',
+          validated_by: user.id,
+          validation_date: now,
+          validation_notes: validationNotes || null,
+          updated_at: now
+        })
+        .eq('id', resultId);
+
+      if (rErr) return { success: false, error: rErr.message };
+
+      // Actualizar order_tests
+      await this.supabase.client
+        .from('order_tests')
+        .update({
+          status: 'VALIDADO',
+          validated_at: now,
+          validated_by: user.id,
+          updated_at: now
+        })
+        .eq('id', orderTestId);
+
+      // Actualizar orden general
+      await this.updateOrderAggregateStatus(orderTestId);
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * Actualizar el estado agregado de la orden en función del progreso de todos sus estudios
+   */
+  private async updateOrderAggregateStatus(orderTestId: string): Promise<void> {
+    try {
+      // Obtener order_id
+      const { data: ot } = await this.supabase.client
+        .from('order_tests')
+        .select('order_id')
+        .eq('id', orderTestId)
+        .single();
+
+      if (!ot?.order_id) return;
+      const orderId = ot.order_id;
+
+      // Obtener todos los tests de la orden
+      const { data: allTests } = await this.supabase.client
+        .from('order_tests')
+        .select('status')
+        .eq('order_id', orderId);
+
+      if (!allTests || allTests.length === 0) return;
+
+      const allStatuses = allTests.map(t => t.status);
+      let newOrderStatus: TestStatus = 'EN_PROCESO';
+
+      if (allStatuses.every(s => s === 'VALIDADO' || s === 'ENTREGADO')) {
+        newOrderStatus = 'VALIDADO';
+      } else if (allStatuses.every(s => s === 'COMPLETADO' || s === 'VALIDADO')) {
+        newOrderStatus = 'COMPLETADO';
+      } else if (allStatuses.every(s => s === 'PENDIENTE')) {
+        newOrderStatus = 'PENDIENTE';
+      }
+
+      await this.supabase.client
+        .from('orders')
+        .update({ test_status: newOrderStatus, updated_at: new Date().toISOString() })
+        .eq('id', orderId);
+    } catch (err) {
+      console.warn('Error sincronizando estado general de la orden:', err);
+    }
+  }
+
+  /**
+   * Obtener todas las pruebas clínicas y sus últimos resultados para imprimir el Informe Completo
+   */
+  async getOrderResultsForReport(orderId: string): Promise<{ order: any; tests: any[]; error?: string }> {
+    try {
+      // 1. Obtener orden
+      const { data: order, error: oErr } = await this.supabase.client
+        .from('orders')
+        .select(`
+          *,
+          patient:patients(*),
+          creator:user_profiles!created_by(id, full_name, role)
+        `)
+        .eq('id', orderId)
+        .single();
+
+      if (oErr || !order) return { order: null, tests: [], error: oErr?.message || 'Orden no encontrada.' };
+
+      // 2. Obtener tests con resultados y valores
+      const { data: tests, error: tErr } = await this.supabase.client
+        .from('order_tests')
+        .select(`
+          *,
+          study:studies(*),
+          validator:user_profiles!order_tests_validated_by_fkey(id, full_name, license_number, role),
+          results(
+            id, version, status, is_latest, technician_notes, validation_notes,
+            values:result_values(
+              id, numeric_value, text_value, qualitative_value, indicator, notes,
+              parameter:study_parameters(*),
+              reference_range:reference_ranges(*)
+            )
+          )
+        `)
+        .eq('order_id', orderId);
+
+      if (tErr) return { order, tests: [], error: tErr.message };
+
+      return { order, tests: tests || [] };
+    } catch (err: any) {
+      return { order: null, tests: [], error: err.message };
+    }
+  }
+}

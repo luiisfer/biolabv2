@@ -13,6 +13,7 @@ import { OrderCreateComponent } from './features/orders/order-create/order-creat
 import { OrderDetailComponent } from './features/orders/order-detail/order-detail.component';
 import { PaymentListComponent } from './features/payments/payment-list/payment-list.component';
 import { ExpenseListComponent } from './features/expenses/expense-list/expense-list.component';
+import { ResultListComponent } from './features/results/result-list/result-list.component';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
@@ -63,6 +64,13 @@ export const routes: Routes = [
         component: OrderDetailComponent,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'RECEPCIONISTA', 'TECNICO'] }
+      },
+      // Módulo de Resultados Clínicos y Validación
+      {
+        path: 'results',
+        component: ResultListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'TECNICO', 'RECEPCIONISTA'] }
       },
       // Módulo de Estudios Clínicos
       {

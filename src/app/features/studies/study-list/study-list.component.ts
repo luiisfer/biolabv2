@@ -20,6 +20,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { StudyService } from '../../../core/services/study.service';
 import { Study, StudyCategory, StudyProfile, AllowedGender } from '../../../core/models';
 import { StudyFormDialogComponent } from '../study-form-dialog/study-form-dialog.component';
+import { ParameterDialogComponent } from '../parameter-dialog/parameter-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
@@ -200,6 +201,10 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
                 <td mat-cell *matCellDef="let s" class="actions-cell">
                   <button mat-icon-button (click)="openEditDialog(s)" matTooltip="Editar estudio y precio" color="primary">
                     <mat-icon>edit</mat-icon>
+                  </button>
+
+                  <button mat-icon-button (click)="openParametersDialog(s)" matTooltip="Configurar Parámetros y Valores de Referencia" color="accent">
+                    <mat-icon>tune</mat-icon>
                   </button>
 
                   <button mat-icon-button (click)="viewProfilesWithStudy(s)" matTooltip="Ver perfiles donde está incluido">
@@ -492,6 +497,13 @@ export class StudyListComponent implements OnInit {
         this.snackBar.open(`Estudio "${updated.name}" actualizado.`, 'Cerrar', { duration: 3500 });
         this.loadStudies();
       }
+    });
+  }
+
+  openParametersDialog(study: Study): void {
+    this.dialog.open(ParameterDialogComponent, {
+      width: '840px',
+      data: { study }
     });
   }
 

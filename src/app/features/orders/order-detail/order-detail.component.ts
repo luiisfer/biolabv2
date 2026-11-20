@@ -17,6 +17,7 @@ import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { OrderService } from '../../../core/services/order.service';
 import { PdfService } from '../../../core/services/pdf.service';
+import { ResultService } from '../../../core/services/result.service';
 import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/models';
 
 @Component({
@@ -79,6 +80,11 @@ import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/m
           </div>
 
           <div class="header-actions">
+            @if (order()!.test_status === 'VALIDADO' || order()!.test_status === 'COMPLETADO') {
+              <button mat-flat-button color="accent" (click)="downloadClinicalReport()">
+                <mat-icon>assessment</mat-icon> Informe Clínico (PDF)
+              </button>
+            }
             <button mat-stroked-button color="primary" (click)="printReceipt()">
               <mat-icon>print</mat-icon> Imprimir
             </button>
@@ -815,6 +821,7 @@ export class OrderDetailComponent implements OnInit {
   private router = inject(Router);
   private orderService = inject(OrderService);
   private pdfService = inject(PdfService);
+  private resultService = inject(ResultService);
   private snackBar = inject(MatSnackBar);
 
   readonly order = signal<Order | null>(null);
@@ -948,6 +955,27 @@ export class OrderDetailComponent implements OnInit {
     } catch (err: any) {
       console.error('Error al imprimir comprobante:', err);
       this.snackBar.open('Error al abrir comprobante para imprimir.', 'Cerrar', { duration: 3000 });
+    }
+  }
+
+  async downloadClinicalReport(): Promise<void> {
+    if (!this.order()) return;
+    try {
+      const reportData = await this.resultService.getOrderResultsForReport(this.order()!.id);
+      if (!reportData.order) {
+        this.snackBar.open('No se pudo recuperar la información de resultados.', 'Cerrar', { duration: 3000 });
+        return;
+      }
+      const doc = await this.pdfService.generateClinicalReportPdf(
+        reportData.order,
+        reportData.tests,
+        reportData.tests[0]?.validator
+      );
+      doc.save(`Informe_Clinico_${this.order()!.order_number}.pdf`);
+      this.snackBar.open('Informe clínico descargado exitosamente.', 'OK', { duration: 2500 });
+    } catch (err: any) {
+      console.error('Error generando informe:', err);
+      this.snackBar.open('Error al generar informe PDF: ' + err.message, 'Cerrar', { duration: 4000 });
     }
   }
 }
