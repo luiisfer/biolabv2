@@ -516,6 +516,8 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
           background: #f8fafc;
           border-bottom: 2px solid var(--biolab-border);
           padding: 0.85rem 1rem;
+          white-space: nowrap;
+          vertical-align: middle;
         }
 
         td.mat-cell {
@@ -523,6 +525,7 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
           color: var(--biolab-text-main);
           font-size: 0.875rem;
           border-bottom: 1px solid #f1f5f9;
+          vertical-align: middle;
         }
 
         .order-table-row:hover {
@@ -545,6 +548,8 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
         border-radius: 6px;
         border: 1px solid #bae6fd;
         transition: all 0.2s;
+        white-space: nowrap;
+        display: inline-block;
 
         &:hover {
           background-color: #0284c7;

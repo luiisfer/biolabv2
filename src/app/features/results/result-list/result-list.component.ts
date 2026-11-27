@@ -162,8 +162,8 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
           <table mat-table [dataSource]="orderTests()" class="results-table">
             <!-- N° Orden -->
             <ng-container matColumnDef="order">
-              <th mat-header-cell *matHeaderCellDef>N° Orden</th>
-              <td mat-cell *matCellDef="let row">
+              <th mat-header-cell *matHeaderCellDef class="col-order">N° Orden</th>
+              <td mat-cell *matCellDef="let row" class="col-order">
                 <a [routerLink]="['/orders', row.order_id]" class="order-link-pill">
                   {{ row.order?.order_number || '--' }}
                 </a>
@@ -172,8 +172,8 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
 
             <!-- Fecha de Ingreso -->
             <ng-container matColumnDef="date">
-              <th mat-header-cell *matHeaderCellDef>Fecha Ingreso</th>
-              <td mat-cell *matCellDef="let row">
+              <th mat-header-cell *matHeaderCellDef class="col-date">Fecha Ingreso</th>
+              <td mat-cell *matCellDef="let row" class="col-date">
                 <div class="date-stack">
                   <span class="d-main">{{ row.order?.created_at | date:'dd/MM/yyyy' }}</span>
                   <span class="d-sub">{{ row.order?.created_at | date:'HH:mm' }}</span>
@@ -183,8 +183,8 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
 
             <!-- Paciente -->
             <ng-container matColumnDef="patient">
-              <th mat-header-cell *matHeaderCellDef>Paciente</th>
-              <td mat-cell *matCellDef="let row">
+              <th mat-header-cell *matHeaderCellDef class="col-patient">Paciente</th>
+              <td mat-cell *matCellDef="let row" class="col-patient">
                 <div class="patient-stack">
                   <strong>{{ row.order?.patient?.last_names }}, {{ row.order?.patient?.first_names }}</strong>
                   <span class="patient-meta">
@@ -198,8 +198,8 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
 
             <!-- Estudio a Procesar -->
             <ng-container matColumnDef="study">
-              <th mat-header-cell *matHeaderCellDef>Estudio / Muestra</th>
-              <td mat-cell *matCellDef="let row">
+              <th mat-header-cell *matHeaderCellDef class="col-study">Estudio / Muestra</th>
+              <td mat-cell *matCellDef="let row" class="col-study">
                 <div class="study-stack">
                   <strong class="study-name">{{ row.study?.name }}</strong>
                   <span class="sample-tag">
@@ -211,8 +211,8 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
 
             <!-- Estado del Análisis -->
             <ng-container matColumnDef="status">
-              <th mat-header-cell *matHeaderCellDef>Estado Clínico</th>
-              <td mat-cell *matCellDef="let row">
+              <th mat-header-cell *matHeaderCellDef class="col-status text-center">Estado Clínico</th>
+              <td mat-cell *matCellDef="let row" class="col-status text-center">
                 <span class="status-badge" [ngClass]="getStatusBadgeClass(row.status)">
                   {{ row.status }}
                 </span>
@@ -221,8 +221,8 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
 
             <!-- Técnico / Validador -->
             <ng-container matColumnDef="staff">
-              <th mat-header-cell *matHeaderCellDef>Trazabilidad</th>
-              <td mat-cell *matCellDef="let row">
+              <th mat-header-cell *matHeaderCellDef class="col-staff">Trazabilidad</th>
+              <td mat-cell *matCellDef="let row" class="col-staff">
                 <div class="staff-stack">
                   @if (row.results?.[0]?.technician?.full_name) {
                     <span class="staff-row">
@@ -237,46 +237,53 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
                   @if (row.results?.[0]?.version && row.results?.[0]?.version > 1) {
                     <span class="version-pill">v{{ row.results?.[0]?.version }}</span>
                   }
+                  @if (!row.results?.[0]?.technician?.full_name && !row.validator?.full_name && !row.results?.[0]?.validator?.full_name) {
+                    <span class="staff-empty">Sin procesar</span>
+                  }
                 </div>
               </td>
             </ng-container>
 
             <!-- Acciones -->
             <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef class="text-center">Acciones</th>
-              <td mat-cell *matCellDef="let row" class="text-center actions-col">
-                <!-- Botón de Ingreso de Resultados -->
-                @if (row.status === 'PENDIENTE' || row.status === 'EN_PROCESO') {
-                  <button mat-flat-button color="primary" class="btn-action-primary" (click)="openResultEntry(row)">
-                    <mat-icon>edit_note</mat-icon> Ingresar
-                  </button>
-                } @else if (row.status === 'COMPLETADO') {
-                  <button mat-flat-button color="accent" class="btn-action-accent" (click)="openValidateDialog(row)">
-                    <mat-icon>verified</mat-icon> Validar
-                  </button>
-                  <button mat-icon-button (click)="openResultEntry(row)" matTooltip="Ver o Editar Valores">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                } @else if (row.status === 'VALIDADO') {
-                  <button mat-stroked-button color="primary" class="btn-action-view" (click)="openResultEntry(row)" matTooltip="Ver o Corregir">
-                    <mat-icon>visibility</mat-icon> Ver
-                  </button>
-                }
+              <th mat-header-cell *matHeaderCellDef class="col-actions text-right">Acciones</th>
+              <td mat-cell *matCellDef="let row" class="col-actions text-right">
+                <div class="actions-group">
+                  <!-- Botón de Ingreso de Resultados -->
+                  @if (row.status === 'PENDIENTE' || row.status === 'EN_PROCESO') {
+                    <button mat-flat-button color="primary" class="btn-action-primary" (click)="openResultEntry(row)">
+                      <mat-icon>edit_note</mat-icon> Ingresar
+                    </button>
+                  } @else if (row.status === 'COMPLETADO') {
+                    <button mat-flat-button color="accent" class="btn-action-accent" (click)="openValidateDialog(row)">
+                      <mat-icon>verified</mat-icon> Validar
+                    </button>
+                    <button mat-icon-button (click)="openResultEntry(row)" matTooltip="Ver o Editar Valores">
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  } @else if (row.status === 'VALIDADO') {
+                    <button mat-stroked-button color="primary" class="btn-action-view" (click)="openResultEntry(row)" matTooltip="Ver o Corregir">
+                      <mat-icon>visibility</mat-icon> Ver
+                    </button>
+                  }
 
-                <!-- Descarga de Informe PDF Oficial -->
-                <button mat-icon-button color="primary" (click)="downloadReport(row)" matTooltip="Descargar Informe de Resultados (PDF)">
-                  <mat-icon>picture_as_pdf</mat-icon>
-                </button>
-                <button mat-icon-button (click)="printReport(row)" matTooltip="Imprimir Informe">
-                  <mat-icon>print</mat-icon>
-                </button>
+                  <!-- Descarga de Informe PDF Oficial (solo para estados con resultados generados) -->
+                  @if (row.status === 'COMPLETADO' || row.status === 'VALIDADO' || row.status === 'ENTREGADO') {
+                    <button mat-icon-button color="primary" (click)="downloadReport(row)" matTooltip="Descargar Informe de Resultados (PDF)">
+                      <mat-icon>picture_as_pdf</mat-icon>
+                    </button>
+                    <button mat-icon-button (click)="printReport(row)" matTooltip="Imprimir Informe">
+                      <mat-icon>print</mat-icon>
+                    </button>
+                  }
 
-                <!-- Botón Borrar Resultados (Solo Administrador) -->
-                @if (isAdmin() && row.status !== 'PENDIENTE') {
-                  <button mat-icon-button color="warn" (click)="confirmDeleteResult(row)" matTooltip="Borrar resultados (Solo Administrador)">
-                    <mat-icon>delete_sweep</mat-icon>
-                  </button>
-                }
+                  <!-- Botón Borrar Resultados (Solo Administrador) -->
+                  @if (isAdmin() && row.status !== 'PENDIENTE') {
+                    <button mat-icon-button color="warn" (click)="confirmDeleteResult(row)" matTooltip="Borrar resultados (Solo Administrador)">
+                      <mat-icon>delete_sweep</mat-icon>
+                    </button>
+                  }
+                </div>
               </td>
             </ng-container>
 
@@ -434,6 +441,7 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
 
       .results-table {
         width: 100%;
+        border-collapse: collapse;
 
         th.mat-header-cell {
           background: #f8fafc;
@@ -441,13 +449,63 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
           font-weight: 700;
           font-size: 0.825rem;
           border-bottom: 2px solid var(--biolab-border);
-          padding: 0.75rem 1rem;
+          padding: 0.85rem 1rem;
+          white-space: nowrap;
+          vertical-align: middle;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
         }
 
         td.mat-cell {
-          padding: 0.75rem 1rem;
+          padding: 0.85rem 1rem;
           border-bottom: 1px solid #f1f5f9;
           font-size: 0.875rem;
+          vertical-align: middle;
+        }
+
+        .col-order {
+          width: 180px;
+          min-width: 180px;
+          white-space: nowrap;
+        }
+
+        .col-date {
+          width: 120px;
+          min-width: 110px;
+          white-space: nowrap;
+        }
+
+        .col-patient {
+          min-width: 190px;
+        }
+
+        .col-study {
+          min-width: 170px;
+        }
+
+        .col-status {
+          width: 130px;
+          min-width: 125px;
+          text-align: center;
+        }
+
+        .col-staff {
+          width: 160px;
+          min-width: 150px;
+        }
+
+        .col-actions {
+          width: 200px;
+          min-width: 190px;
+          text-align: right;
+        }
+
+        .text-center {
+          text-align: center;
+        }
+
+        .text-right {
+          text-align: right;
         }
 
         .row-hover:hover {
@@ -457,15 +515,18 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
     }
 
     .order-link-pill {
+      display: inline-block;
+      white-space: nowrap;
       font-family: monospace;
       font-weight: 700;
       color: #0284c7;
       text-decoration: none;
       background: #f0f9ff;
       border: 1px solid #bae6fd;
-      padding: 3px 6px;
-      border-radius: 4px;
-      font-size: 0.8rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      letter-spacing: 0.02em;
 
       &:hover {
         background: #0284c7;
@@ -507,6 +568,12 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
       &.text-green { color: #15803d; font-weight: 600; }
     }
 
+    .staff-empty {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      font-style: italic;
+    }
+
     .version-pill {
       font-size: 0.65rem;
       background: #e0e7ff;
@@ -524,6 +591,7 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
       font-size: 0.725rem;
       font-weight: 700;
       text-transform: uppercase;
+      white-space: nowrap;
 
       &.st-pendiente { background: #f1f5f9; color: #475569; }
       &.st-en-proceso { background: #e0e7ff; color: #4338ca; }
@@ -535,11 +603,18 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
     .actions-col {
       white-space: nowrap;
 
+      .actions-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.25rem;
+        white-space: nowrap;
+      }
+
       .btn-action-primary, .btn-action-accent, .btn-action-view {
         height: 32px;
         font-size: 0.775rem;
         font-weight: 600;
-        margin-right: 4px;
         display: inline-flex;
         align-items: center;
         gap: 0.25rem;
