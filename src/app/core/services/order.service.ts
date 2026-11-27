@@ -240,7 +240,9 @@ export class OrderService {
   }
 
   /**
-   * Eliminar orden clínica (exclusivo para perfil Administrador con borrado lógico seguro)
+   * Eliminar orden clínica (exclusivo para perfil Administrador)
+   * Invoca la función RPC transaccional delete_clinical_order (SECURITY DEFINER)
+   * o realiza un borrado lógico en orders con bitácora.
    */
   async deleteOrder(orderId: string, reason?: string): Promise<{ success: boolean; error?: string }> {
     try {
@@ -252,7 +254,33 @@ export class OrderService {
         };
       }
 
-      // Obtener notas actuales para conservar bitácora clínica
+      // 1. Intentar primero con la función RPC transaccional delete_clinical_order (SECURITY DEFINER)
+      const { data: rpcRes, error: rpcError } = await this.supabase.client.rpc('delete_clinical_order', {
+        p_order_id: orderId,
+        p_reason: reason?.trim() || null
+      });
+
+      if (!rpcError && rpcRes) {
+        if (rpcRes.success) {
+          return { success: true };
+        } else {
+          return { success: false, error: rpcRes.error || 'No se pudo eliminar la orden.' };
+        }
+      }
+
+      // 2. Si la función RPC aún no está creada en la base de datos o dio error de no encontrada, intentar fallback directo
+      const isMissingRpc = rpcError && (
+        rpcError.message?.includes('function') ||
+        rpcError.message?.includes('does not exist') ||
+        rpcError.code === '42883'
+      );
+
+      if (!isMissingRpc && rpcError) {
+        console.error('Error en RPC delete_clinical_order:', rpcError);
+        return { success: false, error: rpcError.message };
+      }
+
+      // Fallback directo a la tabla orders
       const { data: currentOrder } = await this.supabase.client
         .from('orders')
         .select('notes')
@@ -273,7 +301,7 @@ export class OrderService {
         .eq('id', orderId);
 
       if (error) {
-        console.error('Error al eliminar orden:', error);
+        console.error('Error al eliminar orden (fallback):', error);
         return { success: false, error: error.message };
       }
 
