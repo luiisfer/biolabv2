@@ -19,6 +19,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ResultService } from '../../../core/services/result.service';
 import { PdfService } from '../../../core/services/pdf.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { TestStatus } from '../../../core/models';
 import { ResultEntryDialogComponent } from '../result-entry-dialog/result-entry-dialog.component';
 import { ResultValidateDialogComponent } from '../result-validate-dialog/result-validate-dialog.component';
@@ -268,6 +270,13 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
                 <button mat-icon-button (click)="printReport(row)" matTooltip="Imprimir Informe">
                   <mat-icon>print</mat-icon>
                 </button>
+
+                <!-- Botón Borrar Resultados (Solo Administrador) -->
+                @if (isAdmin() && row.status !== 'PENDIENTE') {
+                  <button mat-icon-button color="warn" (click)="confirmDeleteResult(row)" matTooltip="Borrar resultados (Solo Administrador)">
+                    <mat-icon>delete_sweep</mat-icon>
+                  </button>
+                }
               </td>
             </ng-container>
 
@@ -555,8 +564,11 @@ export class ResultListComponent implements OnInit {
   private resultService = inject(ResultService);
   private pdfService = inject(PdfService);
   private supabase = inject(SupabaseService);
+  private authService = inject(AuthService);
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
+
+  readonly isAdmin = this.authService.isAdmin;
 
   readonly displayedColumns: string[] = [
     'order',
@@ -730,6 +742,43 @@ export class ResultListComponent implements OnInit {
     } catch (err: any) {
       this.snackBar.open('Error al abrir vista de impresión.', 'Cerrar', { duration: 3000 });
     }
+  }
+
+  confirmDeleteResult(row: any): void {
+    if (!this.isAdmin()) {
+      this.snackBar.open('Solo los administradores tienen permiso para eliminar resultados.', 'Cerrar', { duration: 3000 });
+      return;
+    }
+
+    const studyName = row.study?.name || 'Estudio';
+    const orderNumber = row.order?.order_number || 'N/A';
+    const patientName = row.order?.patient
+      ? `${row.order.patient.last_names}, ${row.order.patient.first_names}`
+      : 'Paciente';
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '460px',
+      data: {
+        title: '¿Eliminar Resultados del Estudio?',
+        message: `¿Está seguro de que desea eliminar los resultados registrados para "${studyName}" de la orden ${orderNumber} (${patientName})? Los valores serán eliminados y el estudio volverá al estado PENDIENTE.`,
+        confirmText: 'Sí, Eliminar Resultados',
+        cancelText: 'Cancelar',
+        color: 'warn',
+        icon: 'delete_forever'
+      }
+    });
+
+    dialogRef.afterClosed().subscribe(async (confirmed: boolean) => {
+      if (confirmed) {
+        const res = await this.resultService.deleteResult(row.id);
+        if (res.success) {
+          this.snackBar.open(`Resultados de "${studyName}" eliminados. El estudio volvió a Pendiente.`, 'OK', { duration: 4000 });
+          this.loadTests();
+        } else {
+          this.snackBar.open(`Error al eliminar resultados: ${res.error}`, 'Cerrar', { duration: 5000 });
+        }
+      }
+    });
   }
 
   getStatusBadgeClass(status: string): string {

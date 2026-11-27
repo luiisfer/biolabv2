@@ -657,6 +657,87 @@ export class ResultService {
   }
 
   /**
+   * Eliminar resultados de un estudio (exclusivo para Administrador)
+   * Invoca la función RPC delete_clinical_result o borra los registros de result_values y results,
+   * y restablece order_tests a 'PENDIENTE' recalculando el estado de la orden.
+   */
+  async deleteResult(orderTestId: string, reason?: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const role = this.supabase.currentRole();
+      if (role && role !== 'ADMIN') {
+        return {
+          success: false,
+          error: 'Operación denegada: Solo los administradores tienen autorización para eliminar resultados.'
+        };
+      }
+
+      // 1. Intentar primero con la función RPC delete_clinical_result (SECURITY DEFINER)
+      const { data: rpcRes, error: rpcError } = await this.supabase.client.rpc('delete_clinical_result', {
+        p_order_test_id: orderTestId,
+        p_reason: reason?.trim() || null
+      });
+
+      if (!rpcError && rpcRes) {
+        if (rpcRes.success) {
+          return { success: true };
+        } else {
+          return { success: false, error: rpcRes.error || 'No se pudo eliminar el resultado.' };
+        }
+      }
+
+      const isMissingRpc = rpcError && (
+        rpcError.message?.includes('function') ||
+        rpcError.message?.includes('does not exist') ||
+        rpcError.code === '42883'
+      );
+
+      if (!isMissingRpc && rpcError) {
+        console.error('Error en RPC delete_clinical_result:', rpcError);
+        return { success: false, error: rpcError.message };
+      }
+
+      // Fallback directo a la tabla
+      const { data: results } = await this.supabase.client
+        .from('results')
+        .select('id')
+        .eq('order_test_id', orderTestId);
+
+      const resultIds = results?.map(r => r.id) || [];
+      if (resultIds.length > 0) {
+        await this.supabase.client
+          .from('result_values')
+          .delete()
+          .in('result_id', resultIds);
+
+        await this.supabase.client
+          .from('results')
+          .delete()
+          .eq('order_test_id', orderTestId);
+      }
+
+      // Restablecer order_tests a PENDIENTE
+      await this.supabase.client
+        .from('order_tests')
+        .update({
+          status: 'PENDIENTE',
+          completed_at: null,
+          validated_at: null,
+          validated_by: null,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', orderTestId);
+
+      // Recalcular estado de la orden
+      await this.updateOrderAggregateStatus(orderTestId);
+
+      return { success: true };
+    } catch (err: any) {
+      console.error('Error inesperado al eliminar resultados:', err);
+      return { success: false, error: err.message || 'Error inesperado al eliminar el resultado.' };
+    }
+  }
+
+  /**
    * Actualizar el estado agregado de la orden en función del progreso de todos sus estudios
    */
   private async updateOrderAggregateStatus(orderTestId: string): Promise<void> {

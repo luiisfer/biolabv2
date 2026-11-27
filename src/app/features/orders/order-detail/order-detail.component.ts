@@ -219,6 +219,9 @@ import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/m
                       <th>Tipo de Muestra</th>
                       <th>Estado del Análisis</th>
                       <th>Fecha Validación</th>
+                      @if (isAdmin()) {
+                        <th class="text-center">Acciones</th>
+                      }
                     </tr>
                   </thead>
                   <tbody>
@@ -239,6 +242,19 @@ import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/m
                         <td>
                           {{ test.validated_at ? (test.validated_at | date:'dd/MM/yyyy HH:mm') : 'Pendiente' }}
                         </td>
+                        @if (isAdmin()) {
+                          <td class="text-center">
+                            @if (test.status !== 'PENDIENTE') {
+                              <button
+                                mat-icon-button
+                                color="warn"
+                                (click)="confirmDeleteTestResult(test)"
+                                matTooltip="Borrar resultados de este estudio (Solo Administrador)">
+                                <mat-icon>delete_sweep</mat-icon>
+                              </button>
+                            }
+                          </td>
+                        }
                       </tr>
                     }
                   </tbody>
@@ -1020,6 +1036,37 @@ export class OrderDetailComponent implements OnInit {
           this.router.navigate(['/orders']);
         } else {
           this.snackBar.open(`Error al eliminar orden: ${res.error}`, 'Cerrar', { duration: 5000 });
+        }
+      }
+    });
+  }
+
+  confirmDeleteTestResult(test: any): void {
+    if (!this.isAdmin()) return;
+
+    const studyName = test.study?.name || 'Estudio';
+    const orderNumber = this.order()?.order_number || 'N/A';
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '460px',
+      data: {
+        title: '¿Eliminar Resultados del Estudio?',
+        message: `¿Está seguro de que desea eliminar los resultados registrados para "${studyName}" en la orden ${orderNumber}? El análisis volverá al estado PENDIENTE y se eliminarán sus valores reportados.`,
+        confirmText: 'Sí, Eliminar Resultados',
+        cancelText: 'Cancelar',
+        color: 'warn',
+        icon: 'delete_forever'
+      }
+    });
+
+    dialogRef.afterClosed().subscribe(async (confirmed: boolean) => {
+      if (confirmed) {
+        const res = await this.resultService.deleteResult(test.id);
+        if (res.success) {
+          this.snackBar.open(`Resultados de "${studyName}" eliminados correctamente.`, 'OK', { duration: 3500 });
+          await this.loadOrder(this.order()!.id);
+        } else {
+          this.snackBar.open(`Error al eliminar resultados: ${res.error}`, 'Cerrar', { duration: 5000 });
         }
       }
     });

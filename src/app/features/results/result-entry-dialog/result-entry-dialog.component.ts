@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, FormArray, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -14,6 +14,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ResultService } from '../../../core/services/result.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import {
   StudyParameter,
   ReferenceRange,
@@ -221,6 +222,17 @@ interface ParameterRowState {
           <div class="actions-left">
             @if (latestVersion() && latestVersion()! > 1) {
               <span class="version-tag">Versión Actual: v{{ latestVersion() }}</span>
+            }
+            @if (canValidateDirectly() && currentStatus() !== 'PENDIENTE') {
+              <button
+                type="button"
+                mat-button
+                color="warn"
+                (click)="confirmDeleteResult()"
+                [disabled]="isSubmitting()"
+                matTooltip="Borrar resultados de este estudio">
+                <mat-icon>delete_forever</mat-icon> Borrar Resultado
+              </button>
             }
           </div>
 
@@ -529,6 +541,7 @@ export class ResultEntryDialogComponent implements OnInit {
 
   private resultService = inject(ResultService);
   private supabase = inject(SupabaseService);
+  private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
 
   readonly isLoading = signal<boolean>(true);
@@ -687,6 +700,40 @@ export class ResultEntryDialogComponent implements OnInit {
     } finally {
       this.isSubmitting.set(false);
     }
+  }
+
+  confirmDeleteResult(): void {
+    if (!this.canValidateDirectly()) return;
+
+    const test = this.orderTest();
+    const studyName = test?.study?.name || 'Estudio';
+    const orderNumber = test?.order?.order_number || 'N/A';
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '460px',
+      data: {
+        title: '¿Eliminar Resultados del Estudio?',
+        message: `¿Está seguro de que desea eliminar los resultados registrados para "${studyName}" de la orden ${orderNumber}? El estudio volverá al estado PENDIENTE y se eliminarán los valores analíticos.`,
+        confirmText: 'Sí, Eliminar Resultados',
+        cancelText: 'Cancelar',
+        color: 'warn',
+        icon: 'delete_forever'
+      }
+    });
+
+    dialogRef.afterClosed().subscribe(async (confirmed: boolean) => {
+      if (confirmed) {
+        this.isSubmitting.set(true);
+        const res = await this.resultService.deleteResult(this.data.orderTestId);
+        this.isSubmitting.set(false);
+        if (res.success) {
+          this.snackBar.open(`Resultados de "${studyName}" eliminados correctamente.`, 'OK', { duration: 3500 });
+          this.dialogRef.close({ success: true, action: 'deleted' });
+        } else {
+          this.snackBar.open(`Error al eliminar resultados: ${res.error}`, 'Cerrar', { duration: 5000 });
+        }
+      }
+    });
   }
 
   getStatusClass(status: string): string {
