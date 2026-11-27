@@ -238,4 +238,49 @@ export class OrderService {
       return { success: false, error: err.message };
     }
   }
+
+  /**
+   * Eliminar orden clínica (exclusivo para perfil Administrador con borrado lógico seguro)
+   */
+  async deleteOrder(orderId: string, reason?: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const role = this.supabase.currentRole();
+      if (role && role !== 'ADMIN') {
+        return {
+          success: false,
+          error: 'Operación denegada: Solo los administradores tienen autorización para eliminar órdenes.'
+        };
+      }
+
+      // Obtener notas actuales para conservar bitácora clínica
+      const { data: currentOrder } = await this.supabase.client
+        .from('orders')
+        .select('notes')
+        .eq('id', orderId)
+        .single();
+
+      const auditTag = reason ? `[ELIMINADA: ${reason.trim()}]` : '[ELIMINADA POR ADMINISTRADOR]';
+      const updatedNotes = currentOrder?.notes
+        ? `${currentOrder.notes} | ${auditTag}`
+        : auditTag;
+
+      const { error } = await this.supabase.client
+        .from('orders')
+        .update({
+          deleted_at: new Date().toISOString(),
+          notes: updatedNotes
+        })
+        .eq('id', orderId);
+
+      if (error) {
+        console.error('Error al eliminar orden:', error);
+        return { success: false, error: error.message };
+      }
+
+      return { success: true };
+    } catch (err: any) {
+      console.error('Error inesperado al eliminar orden:', err);
+      return { success: false, error: err.message || 'Error inesperado al eliminar la orden.' };
+    }
+  }
 }

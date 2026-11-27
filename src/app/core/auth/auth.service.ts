@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { SupabaseService } from '../services/supabase.service';
 import { UserProfile, UserRole } from '../models';
@@ -20,6 +20,7 @@ export class AuthService {
   readonly currentRole = this.supabase.currentRole;
   readonly isAuthenticated = this.supabase.isAuthenticated;
   readonly isInitialized = this.supabase.isInitialized;
+  readonly isAdmin = computed(() => this.supabase.currentRole() === 'ADMIN');
 
   /**
    * Iniciar sesión con email y contraseña en Supabase Auth

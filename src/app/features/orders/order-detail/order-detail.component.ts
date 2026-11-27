@@ -18,6 +18,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { OrderService } from '../../../core/services/order.service';
 import { PdfService } from '../../../core/services/pdf.service';
 import { ResultService } from '../../../core/services/result.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/models';
 
 @Component({
@@ -91,6 +93,11 @@ import { Order, PaymentMethod, PaymentStatus, TestStatus } from '../../../core/m
             <button mat-flat-button color="primary" (click)="downloadReceipt()">
               <mat-icon>picture_as_pdf</mat-icon> Descargar Comprobante PDF
             </button>
+            @if (isAdmin()) {
+              <button mat-stroked-button color="warn" (click)="confirmDeleteOrder()" matTooltip="Eliminar orden (Solo Administrador)">
+                <mat-icon>delete_forever</mat-icon> Eliminar Orden
+              </button>
+            }
           </div>
         </div>
 
@@ -822,8 +829,11 @@ export class OrderDetailComponent implements OnInit {
   private orderService = inject(OrderService);
   private pdfService = inject(PdfService);
   private resultService = inject(ResultService);
+  private authService = inject(AuthService);
+  private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
 
+  readonly isAdmin = this.authService.isAdmin;
   readonly order = signal<Order | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly showPaymentForm = signal<boolean>(false);
@@ -977,5 +987,41 @@ export class OrderDetailComponent implements OnInit {
       console.error('Error generando informe:', err);
       this.snackBar.open('Error al generar informe PDF: ' + err.message, 'Cerrar', { duration: 4000 });
     }
+  }
+
+  confirmDeleteOrder(): void {
+    if (!this.isAdmin() || !this.order()) {
+      this.snackBar.open('Solo los administradores tienen permiso para eliminar órdenes.', 'Cerrar', { duration: 3000 });
+      return;
+    }
+
+    const ord = this.order()!;
+    const patientName = ord.patient
+      ? `${ord.patient.last_names}, ${ord.patient.first_names}`
+      : 'Paciente no especificado';
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '460px',
+      data: {
+        title: '¿Eliminar Orden Clínica?',
+        message: `¿Está seguro de que desea eliminar la orden ${ord.order_number} (${patientName})? Esta acción removerá la orden de todos los listados clínicos y financieros.`,
+        confirmText: 'Sí, Eliminar Orden',
+        cancelText: 'Cancelar',
+        color: 'warn',
+        icon: 'delete_forever'
+      }
+    });
+
+    dialogRef.afterClosed().subscribe(async (confirmed: boolean) => {
+      if (confirmed) {
+        const res = await this.orderService.deleteOrder(ord.id);
+        if (res.success) {
+          this.snackBar.open(`Orden ${ord.order_number} eliminada correctamente.`, 'OK', { duration: 3500 });
+          this.router.navigate(['/orders']);
+        } else {
+          this.snackBar.open(`Error al eliminar orden: ${res.error}`, 'Cerrar', { duration: 5000 });
+        }
+      }
+    });
   }
 }

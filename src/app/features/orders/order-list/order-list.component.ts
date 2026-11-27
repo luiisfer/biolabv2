@@ -14,10 +14,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { OrderService } from '../../../core/services/order.service';
 import { PdfService } from '../../../core/services/pdf.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { Order, PaymentStatus, TestStatus } from '../../../core/models';
 
 @Component({
@@ -38,6 +42,8 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
     MatChipsModule,
     MatTooltipModule,
     MatMenuModule,
+    MatDividerModule,
+    MatDialogModule,
     MatSnackBarModule,
     MatProgressSpinnerModule
   ],
@@ -276,6 +282,13 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
                   <mat-icon>picture_as_pdf</mat-icon>
                 </button>
 
+                <!-- Botón Eliminar Orden (Exclusivo Administrador) -->
+                @if (isAdmin()) {
+                  <button mat-icon-button color="warn" (click)="confirmDeleteOrder(ord)" matTooltip="Eliminar orden (Solo Administrador)">
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+                }
+
                 <button mat-icon-button [matMenuTriggerFor]="orderMenu" [matMenuTriggerData]="{ order: ord }" matTooltip="Más opciones">
                   <mat-icon>more_vert</mat-icon>
                 </button>
@@ -330,6 +343,13 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
             <mat-icon>person</mat-icon>
             <span>Ver Paciente</span>
           </button>
+          @if (isAdmin()) {
+            <mat-divider></mat-divider>
+            <button mat-menu-item (click)="confirmDeleteOrder(order)" class="delete-menu-item">
+              <mat-icon color="warn">delete_forever</mat-icon>
+              <span class="text-warn">Eliminar Orden</span>
+            </button>
+          }
         </ng-template>
       </mat-menu>
     </div>
@@ -706,12 +726,26 @@ import { Order, PaymentStatus, TestStatus } from '../../../core/models';
         margin: 0 0 1rem;
       }
     }
+
+    .delete-menu-item {
+      mat-icon {
+        color: #ef4444;
+      }
+    }
+    .text-warn {
+      color: #ef4444;
+      font-weight: 600;
+    }
   `]
 })
 export class OrderListComponent implements OnInit {
   private orderService = inject(OrderService);
   private pdfService = inject(PdfService);
+  private authService = inject(AuthService);
+  private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
+
+  readonly isAdmin = this.authService.isAdmin;
 
   readonly displayedColumns: string[] = [
     'order_number',
@@ -864,5 +898,40 @@ export class OrderListComponent implements OnInit {
       console.error('Error al imprimir comprobante:', err);
       this.snackBar.open('Fallo abriendo la vista de impresión.', 'Cerrar', { duration: 3000 });
     }
+  }
+
+  confirmDeleteOrder(order: Order): void {
+    if (!this.isAdmin()) {
+      this.snackBar.open('Solo los administradores tienen permiso para eliminar órdenes.', 'Cerrar', { duration: 3000 });
+      return;
+    }
+
+    const patientName = order.patient
+      ? `${order.patient.last_names}, ${order.patient.first_names}`
+      : 'Paciente no especificado';
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '460px',
+      data: {
+        title: '¿Eliminar Orden Clínica?',
+        message: `¿Está seguro de que desea eliminar la orden ${order.order_number} (${patientName})? Esta acción removerá la orden de todos los listados clínicos y financieros.`,
+        confirmText: 'Sí, Eliminar Orden',
+        cancelText: 'Cancelar',
+        color: 'warn',
+        icon: 'delete_forever'
+      }
+    });
+
+    dialogRef.afterClosed().subscribe(async (confirmed: boolean) => {
+      if (confirmed) {
+        const res = await this.orderService.deleteOrder(order.id);
+        if (res.success) {
+          this.snackBar.open(`Orden ${order.order_number} eliminada correctamente.`, 'OK', { duration: 3500 });
+          this.loadOrders();
+        } else {
+          this.snackBar.open(`Error al eliminar orden: ${res.error}`, 'Cerrar', { duration: 5000 });
+        }
+      }
+    });
   }
 }
