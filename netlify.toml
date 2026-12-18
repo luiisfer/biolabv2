@@ -1,5 +1,5 @@
 [build]
-  command = "node -e \"const fs=require('fs'); const url=process.env.SUPABASE_URL||''; const key=process.env.SUPABASE_ANON_KEY||''; fs.writeFileSync('src/environments/environment.ts', \\`export const environment = { production: true, supabaseUrl: '${url}', supabaseAnonKey: '${key}', appName: 'BioLab Clínico', version: '1.0.0' };\\n\\`); fs.writeFileSync('src/environments/environment.development.ts', \\`export const environment = { production: false, supabaseUrl: '${url}', supabaseAnonKey: '${key}', appName: 'BioLab Clínico (Dev)', version: '1.0.0-dev' };\\n\\`);\" && npm run build"
+  command = "node scripts/set-env.mjs && npm run build"
   publish = "dist/biolab/browser"
 
 [[redirects]]
