@@ -284,7 +284,10 @@ export interface ParameterDialogData {
       max-width: 860px;
 
       @media (max-width: 768px) {
-        min-width: 100%;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        padding: 1rem;
       }
     }
 
@@ -356,6 +359,12 @@ export interface ParameterDialogData {
           .col-grow { flex: 1; }
           .col-code { width: 140px; }
           .col-half { flex: 1; }
+
+          @media (max-width: 600px) {
+            flex-direction: column;
+            gap: 0.35rem;
+            .col-code { width: 100%; }
+          }
         }
 
         .form-actions-right {
@@ -433,6 +442,12 @@ export interface ParameterDialogData {
         width: 100%;
         border-collapse: collapse;
         font-size: 0.8rem;
+
+        @media (max-width: 600px) {
+          display: block;
+          overflow-x: auto;
+          white-space: nowrap;
+        }
 
         th {
           background: #f8fafc;

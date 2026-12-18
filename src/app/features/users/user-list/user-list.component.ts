@@ -54,7 +54,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
             <p>Los usuarios registrados en Supabase Auth con perfil aparecerán aquí.</p>
           </div>
         } @else {
-          <div class="biolab-table-container">
+          <div class="biolab-table-container desktop-only-table">
             <table mat-table [dataSource]="users()">
               <!-- Nombre y Avatar -->
               <ng-container matColumnDef="full_name">
@@ -109,6 +109,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
                 <td mat-cell *matCellDef="let u">
                   <div class="actions-group">
                     <mat-form-field appearance="outline" class="role-select" subscriptSizing="dynamic">
+                      <mat-label>Rol de Acceso</mat-label>
                       <mat-select [value]="u.role" (selectionChange)="onRoleChange(u, $event.value)">
                         <mat-option value="ADMIN">ADMIN</mat-option>
                         <mat-option value="RECEPCIONISTA">RECEPCIONISTA</mat-option>
@@ -130,6 +131,53 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
               <tr mat-row *matRowDef="let row; columns: columns;"></tr>
             </table>
           </div>
+
+          <!-- Tarjetas Operativas para Móviles -->
+          <div class="mobile-cards-list">
+            @for (u of users(); track u.id) {
+              <div class="mobile-data-card">
+                <div class="m-card-header">
+                  <span class="role-badge" [ngClass]="'role-' + u.role.toLowerCase()">
+                    <mat-icon>{{ getRoleIcon(u.role) }}</mat-icon>
+                    {{ u.role }}
+                  </span>
+                  <span class="status-badge" [ngClass]="u.is_active ? 'status-validado' : 'status-borrador'">
+                    {{ u.is_active ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </div>
+
+                <div class="m-card-body">
+                  <span class="m-card-title">{{ u.full_name }}</span>
+                  <span class="m-card-subtitle">{{ u.email }}</span>
+                </div>
+
+                <div class="m-card-grid">
+                  <div class="m-field">
+                    <span class="m-label">Colegiado</span>
+                    <span class="m-val">{{ u.license_number || 'N/A' }}</span>
+                  </div>
+                  <div class="m-field">
+                    <span class="m-label">Teléfono</span>
+                    <span class="m-val">{{ u.phone || 'N/A' }}</span>
+                  </div>
+                </div>
+
+                <div class="m-card-actions">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" style="flex: 1 1 140px;">
+                    <mat-label>Rol de Acceso</mat-label>
+                    <mat-select [value]="u.role" (selectionChange)="onRoleChange(u, $event.value)">
+                      <mat-option value="ADMIN">ADMIN</mat-option>
+                      <mat-option value="RECEPCIONISTA">RECEPCIONISTA</mat-option>
+                      <mat-option value="TECNICO">TECNICO</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                  <button mat-stroked-button [color]="u.is_active ? 'warn' : 'primary'" (click)="confirmToggleActive(u)">
+                    {{ u.is_active ? 'Desactivar' : 'Activar' }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
         }
       </div>
     </div>
@@ -150,6 +198,12 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         font-size: 0.875rem;
         color: var(--biolab-text-muted);
         margin: 0.25rem 0 0;
+      }
+    }
+    .table-card {
+      @media (max-width: 768px) {
+        padding: 0 !important;
+        overflow: hidden;
       }
     }
     .loading-box, .empty-state {
@@ -205,8 +259,9 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       display: flex;
       align-items: center;
       gap: 0.5rem;
+      padding: 10px 0;
       .role-select {
-        width: 150px;
+        width: 175px;
       }
     }
   `]

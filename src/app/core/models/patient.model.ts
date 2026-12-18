@@ -11,6 +11,7 @@ export interface Patient {
   email?: string;
   address?: string;
   identification_document?: string;
+  nit?: string;
   notes?: string;
   is_active: boolean;
   created_at?: string;

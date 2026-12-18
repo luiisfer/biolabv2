@@ -1,5 +1,5 @@
 .dashboard-container {
-  padding: 1.5rem;
+  padding: 0;
   max-width: 1440px;
   margin: 0 auto;
 }
@@ -38,18 +38,34 @@
     color: #0f172a;
     margin: 0 0 0.25rem 0;
     letter-spacing: -0.02em;
+
+    @media (max-width: 640px) {
+      font-size: 1.35rem;
+    }
   }
 
   .page-subtitle {
     font-size: 0.9rem;
     color: #64748b;
     margin: 0;
+
+    @media (max-width: 640px) {
+      font-size: 0.8rem;
+    }
   }
 
   .header-actions {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    flex-wrap: wrap;
+
+    @media (max-width: 540px) {
+      width: 100%;
+      button, a {
+        flex: 1 1 auto;
+      }
+    }
 
     .refresh-btn {
       mat-icon {
@@ -267,6 +283,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
   margin-bottom: 1.25rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid #f1f5f9;
@@ -336,20 +354,23 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 54px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 58px;
     height: 100%;
     justify-content: flex-end;
 
     .bars-pair {
       display: flex;
       align-items: flex-end;
-      gap: 5px;
+      gap: 4px;
       width: 100%;
       height: 140px;
       justify-content: center;
 
       .bar {
-        width: 16px;
+        width: 14px;
+        max-width: 38%;
         border-radius: 4px 4px 0 0;
         transition: height 0.4s ease, opacity 0.2s ease;
         cursor: pointer;
@@ -543,6 +564,10 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.85rem;
+
+  @media (max-width: 540px) {
+    grid-template-columns: 1fr;
+  }
 
   .quick-tile {
     display: flex;

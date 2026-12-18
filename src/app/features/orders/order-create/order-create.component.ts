@@ -23,6 +23,7 @@ import { ResultService } from '../../../core/services/result.service';
 import { Patient, Study, StudyProfile, PaymentMethod, CreateOrderPayload, ResultIndicator, StudyParameter, ReferenceRange } from '../../../core/models';
 import { PatientFormDialogComponent } from '../../patients/patient-form-dialog/patient-form-dialog.component';
 import { OrderSuccessDialogComponent } from '../order-success-dialog/order-success-dialog.component';
+import { OrderParamsDialogComponent, OrderParamsDialogResult, OrderParamsDialogStudy } from './order-params-dialog.component';
 
 export interface CartStudyParam {
   id: string;
@@ -84,8 +85,8 @@ interface CartItem {
           <button mat-button routerLink="/orders" class="back-link">
             <mat-icon>arrow_back</mat-icon> Listado de Órdenes
           </button>
-          <h1 class="page-title">Ingreso de Paciente y Generación de Orden</h1>
-          <p class="page-subtitle">Recepción, cotización de estudios y emisión de comprobante de laboratorio</p>
+          <h1 class="page-title">Nueva Orden Clínica de Laboratorio</h1>
+          <p class="page-subtitle">Identificación del paciente, selección de estudios a trabajar e indicaciones clínicas</p>
         </div>
       </div>
 
@@ -159,14 +160,6 @@ interface CartItem {
                   </div>
                 </div>
               </div>
-
-              <!-- Alerta si tiene saldo pendiente previo -->
-              @if (patientFinancial() && patientFinancial()!.totalBalanceDue > 0) {
-                <div class="alert-pending-balance">
-                  <mat-icon>warning</mat-icon>
-                  <span>El paciente cuenta con un saldo pendiente acumulado de <strong>Q{{ patientFinancial()!.totalBalanceDue | number:'1.2-2' }}</strong> de visitas anteriores.</span>
-                </div>
-              }
             } @else {
               <div class="no-patient-selected-hint">
                 <mat-icon>info</mat-icon>
@@ -185,7 +178,7 @@ interface CartItem {
               <div class="catalog-search">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-mini">
                   <mat-label>Filtrar pruebas...</mat-label>
-                  <input matInput [formControl]="catalogSearchControl" placeholder="Buscar prueba..." />
+                  <input matInput [formControl]="catalogSearchControl" (input)="onCatalogSearchInput($event)" placeholder="Buscar prueba..." />
                   <mat-icon matPrefix>filter_list</mat-icon>
                 </mat-form-field>
               </div>
@@ -205,21 +198,14 @@ interface CartItem {
                     <div class="catalog-item-card" [class.is-in-cart]="isItemInCart('PROFILE', profile.id)">
                       <div class="item-top">
                         <span class="item-code">{{ profile.code }}</span>
-                        <span class="mode-pill" [ngClass]="profile.pricing_mode === 'SPECIAL_PRICE' ? 'special' : 'auto'">
-                          {{ profile.pricing_mode === 'SPECIAL_PRICE' ? 'Precio Especial' : 'Suma Auto' }}
-                        </span>
+                        <span class="mode-pill auto">Paquete Clínico</span>
                       </div>
                       <h4 class="item-name">{{ profile.name }}</h4>
                       <p class="item-desc">{{ profile.description || 'Paquete multianálisis.' }}</p>
 
-                      <!-- Estudios incluidos -->
-                      <div class="included-studies-chips">
-                        <span class="studies-badge">{{ profile.studies?.length || 0 }} pruebas incluidas</span>
-                      </div>
-
                       <div class="item-bottom">
-                        <div class="price-box">
-                          <span class="item-price">Q{{ profile.calculated_price | number:'1.2-2' }}</span>
+                        <div class="included-studies-chips">
+                          <span class="studies-badge">{{ profile.studies?.length || 0 }} pruebas a trabajar</span>
                         </div>
                         <button 
                           mat-flat-button 
@@ -262,9 +248,7 @@ interface CartItem {
                       }
 
                       <div class="item-bottom">
-                        <div class="price-box">
-                          <span class="item-price">Q{{ study.individual_price | number:'1.2-2' }}</span>
-                        </div>
+                        <span class="sample-tag">Entrega est: {{ study.estimated_time_hours || 2 }}h</span>
                         <button 
                           mat-flat-button 
                           color="primary" 
@@ -288,221 +272,54 @@ interface CartItem {
         </div>
 
         <!-- ===================================================================
-             COLUMNA DERECHA: CARRITO DE LA ORDEN Y LIQUIDACIÓN FINANCIERA
+             SECCIÓN INFERIOR: RESUMEN DE EXÁMENES SELECCIONADOS Y ACCIÓN PRINCIPAL
              =================================================================== -->
-        <div class="order-summary-column">
-          <mat-card class="cart-card medical-card">
-            <div class="card-title-row">
-              <div class="title-with-icon">
-                <mat-icon color="primary">receipt</mat-icon>
-                <h2>3. Detalle de la Orden</h2>
+        <mat-card class="selected-summary-bar medical-card">
+          <div class="summary-bar-top">
+            <div class="title-with-icon">
+              <mat-icon color="primary">assignment</mat-icon>
+              <div>
+                <h2>3. Exámenes Seleccionados ({{ cartItems().length }})</h2>
+                <span class="summary-sub">{{ totalPlannedAnalyses() }} análisis a trabajar en laboratorio</span>
               </div>
-              <span class="items-badge">{{ cartItems().length }} conceptos</span>
             </div>
 
-            <!-- Listado de Items en la Orden y Captura Rápida de Resultados -->
-            <div class="cart-items-container">
+            <div class="summary-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                class="btn-open-modal"
+                (click)="openParamsModal()"
+                [disabled]="!canSubmit() || isCreatingOrder()">
+                @if (isCreatingOrder()) {
+                  <mat-progress-spinner diameter="20" mode="indeterminate" class="spinner-btn"></mat-progress-spinner>
+                  <span>Registrando Orden...</span>
+                } @else {
+                  <ng-container>
+                    <mat-icon>edit_note</mat-icon>
+                    <span>Ingresar Datos y Registrar Orden</span>
+                  </ng-container>
+                }
+              </button>
+            </div>
+          </div>
+
+          @if (cartItems().length > 0) {
+            <div class="selected-chips-row">
               @for (item of cartItems(); track item.id; let i = $index) {
-                <div class="cart-item-card">
-                  <!-- Cabecera del Item -->
-                  <div class="item-header-row">
-                    <div class="item-main-info">
-                      <div class="item-heading">
-                        <span class="item-type-tag" [ngClass]="item.item_type.toLowerCase()">
-                          {{ item.item_type === 'PROFILE' ? 'Perfil' : 'Estudio' }}
-                        </span>
-                        <strong class="item-title">{{ item.name }}</strong>
-                      </div>
-                      <span class="item-code-text">{{ item.code }}</span>
-                    </div>
-
-                    <div class="item-price-actions">
-                      <span class="item-price-tag">Q{{ item.total | number:'1.2-2' }}</span>
-                      <button mat-icon-button color="warn" (click)="removeItemFromCart(i)" matTooltip="Eliminar de la orden">
-                        <mat-icon>delete_outline</mat-icon>
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Captura de Cantidad / Resultado por Estudio -->
-                  <div class="item-studies-capture-area">
-                    @for (studyInfo of item.studies; track studyInfo.studyId) {
-                      <div class="study-capture-block" [class.is-in-profile]="item.item_type === 'PROFILE'">
-                        @if (item.item_type === 'PROFILE') {
-                          <div class="profile-substudy-header">
-                            <mat-icon class="substudy-icon">science</mat-icon>
-                            <span class="substudy-name">{{ studyInfo.studyName }}</span>
-                            <span class="substudy-code">({{ studyInfo.studyCode }})</span>
-                          </div>
-                        }
-
-                        @if (studyInfo.parameters.length > 0) {
-                          <div class="parameters-capture-list">
-                            @for (param of studyInfo.parameters; track param.id) {
-                              @let interp = getParamInterpretation(studyInfo.studyId, param);
-                              <div class="param-entry-box">
-                                <div class="param-top-meta">
-                                  <div class="param-name-group">
-                                    <span class="param-name">{{ param.name }}</span>
-                                    <span class="param-demographic-pill">{{ interp.groupName }}</span>
-                                  </div>
-                                  <span class="param-range-label">
-                                    Rango habitual: <strong>{{ interp.rangeText }}</strong>
-                                  </span>
-                                </div>
-
-                                <div class="param-input-bar">
-                                  <div class="input-measure-field">
-                                    <input
-                                      type="number"
-                                      step="0.01"
-                                      class="measure-input-control"
-                                      [placeholder]="'Cantidad (' + (param.unit || '') + ')'"
-                                      [value]="getParamValue(studyInfo.studyId, param.id)"
-                                      (input)="onParamInput(studyInfo.studyId, param, $event)"
-                                    />
-                                    <span class="measure-unit-tag">{{ param.unit }}</span>
-                                  </div>
-
-                                  <!-- Indicador de Alerta y Nivel -->
-                                  <span class="eval-indicator-pill" [ngClass]="getBadgeClass(interp.indicator)">
-                                    <mat-icon class="eval-icon">{{ getBadgeIcon(interp.indicator) }}</mat-icon>
-                                    <span>{{ interp.label }}</span>
-                                  </span>
-                                </div>
-
-                                <!-- Escala de Referencia -->
-                                <div class="reference-scale-bar">
-                                  <span class="scale-point low" title="Nivel bajo / Hipouricemia">
-                                    <mat-icon>arrow_downward</mat-icon>
-                                    Bajo: ≤ {{ interp.lowThreshold ?? '2.0' }}
-                                  </span>
-                                  <span class="scale-point normal" title="Rango habitual de referencia">
-                                    <mat-icon>check</mat-icon>
-                                    Habitual: {{ interp.rangeText }}
-                                  </span>
-                                  <span class="scale-point high" title="Nivel alto / Hiperuricemia">
-                                    <mat-icon>arrow_upward</mat-icon>
-                                    Alto: > {{ interp.highThreshold ?? '7.0' }}
-                                  </span>
-                                </div>
-                              </div>
-                            }
-                          </div>
-                        } @else {
-                          <div class="empty-param-note">
-                            <mat-icon>pending_actions</mat-icon>
-                            <span>Estudio sin parámetros analíticos individuales registrados.</span>
-                          </div>
-                        }
-                      </div>
-                    }
-                  </div>
-                </div>
-              }
-              @if (cartItems().length === 0) {
-                <div class="empty-cart-state">
-                  <mat-icon>shopping_cart</mat-icon>
-                  <p>Agregue perfiles o estudios individuales desde el catálogo para iniciar la orden.</p>
-                </div>
+                <span class="selected-exam-chip">
+                  <span class="chip-type">{{ item.item_type === 'PROFILE' ? 'Perfil' : 'Estudio' }}</span>
+                  <strong>{{ item.name }}</strong>
+                  <button mat-icon-button type="button" class="chip-remove" (click)="removeItemFromCart(i)" matTooltip="Quitar">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </span>
               }
             </div>
-
-            <mat-divider></mat-divider>
-
-            <!-- Resumen Financiero y Descuento -->
-            <div class="billing-summary">
-              <!-- Subtotal -->
-              <div class="billing-row">
-                <span class="billing-label">Subtotal:</span>
-                <span class="billing-value">Q{{ cartSubtotal() | number:'1.2-2' }}</span>
-              </div>
-
-              <!-- Descuento Global -->
-              <div class="discount-row">
-                <mat-form-field appearance="outline" class="discount-input" subscriptSizing="dynamic">
-                  <mat-label>Descuento Especial</mat-label>
-                  <input matInput type="number" min="0" [formControl]="globalDiscountControl" placeholder="0.00" />
-                  <span matPrefix>Q</span>
-                </mat-form-field>
-                <span class="discount-display">-Q{{ globalDiscount() | number:'1.2-2' }}</span>
-              </div>
-
-              <mat-divider></mat-divider>
-
-              <!-- Total General -->
-              <div class="billing-row grand-total">
-                <span class="billing-label">TOTAL GENERAL:</span>
-                <span class="billing-value total-color">Q{{ grandTotal() | number:'1.2-2' }}</span>
-              </div>
-            </div>
-
-            <!-- Sección de Pago Inicial / Abono en Recepción -->
-            <div class="initial-payment-box">
-              <span class="payment-box-title">
-                <mat-icon>payments</mat-icon> Abono Inicial en Recepción
-              </span>
-
-              <div class="payment-fields-row">
-                <mat-form-field appearance="outline" class="col-pay-amount" subscriptSizing="dynamic">
-                  <mat-label>Monto a Abonar</mat-label>
-                  <input matInput type="number" min="0" [max]="grandTotal()" [formControl]="initialPaymentAmountControl" placeholder="0.00" />
-                  <span matPrefix>Q</span>
-                </mat-form-field>
-
-                <mat-form-field appearance="outline" class="col-pay-method" subscriptSizing="dynamic">
-                  <mat-label>Método de Pago</mat-label>
-                  <mat-select [formControl]="initialPaymentMethodControl">
-                    <mat-option value="EFECTIVO">Efectivo</mat-option>
-                    <mat-option value="TRANSFERENCIA">Transferencia</mat-option>
-                    <mat-option value="TARJETA">Tarjeta</mat-option>
-                    <mat-option value="OTROS">Otros</mat-option>
-                  </mat-select>
-                </mat-form-field>
-              </div>
-
-              <!-- Referencia de pago (si aplica) -->
-              @if (initialPaymentMethodControl.value !== 'EFECTIVO') {
-                <mat-form-field appearance="outline" class="full-width mt-2" subscriptSizing="dynamic">
-                  <mat-label>No. de Boleta / Referencia / Voucher</mat-label>
-                  <input matInput [formControl]="initialPaymentRefControl" placeholder="Ej: 8945124" />
-                </mat-form-field>
-              }
-
-              <!-- Cálculo del Saldo Pendiente -->
-              <div class="balance-display-row">
-                <span>Saldo que quedará pendiente:</span>
-                <strong [ngClass]="balanceDue() > 0 ? 'text-warn' : 'text-success'">
-                  Q{{ balanceDue() | number:'1.2-2' }}
-                </strong>
-              </div>
-            </div>
-
-            <!-- Observaciones / Indicaciones Médicas -->
-            <mat-form-field appearance="outline" class="full-width notes-field">
-              <mat-label>Observaciones / Médico remitente</mat-label>
-              <textarea matInput [formControl]="orderNotesControl" rows="2" placeholder="Médico tratante, ayuno, sospecha diagnóstica..."></textarea>
-            </mat-form-field>
-
-            <!-- Botón Principal: Generar Orden -->
-            <button 
-              mat-flat-button 
-              color="primary" 
-              class="generate-order-button"
-              (click)="submitOrder()"
-              [disabled]="!canSubmit() || isCreatingOrder()">
-              @if (isCreatingOrder()) {
-                <mat-progress-spinner diameter="20" mode="indeterminate" class="spinner-btn"></mat-progress-spinner>
-                <span>Generando Orden Transaccional...</span>
-              } @else {
-                <ng-container>
-                  <mat-icon>check_circle</mat-icon>
-                  <span>Registrar Ingreso y Generar Orden</span>
-                </ng-container>
-              }
-            </button>
-          </mat-card>
-        </div>
+          } @else {
+            <p class="empty-selection-hint">Seleccione uno o más perfiles o estudios del catálogo superior para continuar.</p>
+          }
+        </mat-card>
       </div>
     </div>
   `,
@@ -531,12 +348,82 @@ interface CartItem {
 
     .main-layout-grid {
       display: grid;
-      grid-template-columns: 1fr 500px;
+      grid-template-columns: 1fr;
       gap: 1.25rem;
       align-items: start;
+    }
 
-      @media (max-width: 1180px) {
-        grid-template-columns: 1fr;
+    .selected-summary-bar {
+      padding: 1.15rem 1.25rem !important;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+
+      .summary-bar-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+
+        .title-with-icon {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          h2 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+          .summary-sub { font-size: 0.8rem; color: var(--biolab-text-muted); }
+        }
+
+        .btn-open-modal {
+          height: 44px;
+          font-weight: 700;
+          padding: 0 1.25rem;
+        }
+      }
+
+      .selected-chips-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .selected-exam-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        border-radius: 8px;
+        padding: 0.25rem 0.4rem 0.25rem 0.6rem;
+        font-size: 0.825rem;
+
+        .chip-type {
+          font-size: 0.65rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          color: #0369a1;
+          background: #e0f2fe;
+          padding: 0.1rem 0.35rem;
+          border-radius: 4px;
+        }
+
+        .chip-remove {
+          width: 22px;
+          height: 22px;
+          padding: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          mat-icon { font-size: 15px; width: 15px; height: 15px; line-height: 15px; }
+        }
+      }
+
+      .empty-selection-hint {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--biolab-text-muted);
+        font-style: italic;
       }
     }
 
@@ -549,13 +436,17 @@ interface CartItem {
     .section-card {
       padding: 1.25rem !important;
 
+      @media (max-width: 540px) {
+        padding: 0.95rem !important;
+      }
+
       .card-title-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
         margin-bottom: 1rem;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 0.65rem;
 
         .title-with-icon {
           display: flex;
@@ -565,6 +456,25 @@ interface CartItem {
             font-size: 1.15rem;
             font-weight: 700;
             margin: 0;
+
+            @media (max-width: 540px) {
+              font-size: 1.025rem;
+            }
+          }
+        }
+
+        .catalog-search {
+          @media (max-width: 600px) {
+            width: 100%;
+            .search-mini {
+              width: 100%;
+            }
+          }
+        }
+
+        > button {
+          @media (max-width: 540px) {
+            width: 100%;
           }
         }
       }
@@ -632,6 +542,12 @@ interface CartItem {
       align-items: center;
       gap: 1rem;
       margin-top: 0.5rem;
+
+      @media (max-width: 480px) {
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 0.75rem;
+      }
 
       .patient-avatar {
         width: 48px;
@@ -741,11 +657,16 @@ interface CartItem {
 
     .catalog-items-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
       gap: 0.85rem;
       padding: 1rem 0 0.5rem;
       max-height: 480px;
       overflow-y: auto;
+
+      @media (max-width: 768px) {
+        max-height: none;
+        overflow-y: visible;
+      }
     }
 
     .catalog-item-card {
@@ -937,10 +858,13 @@ interface CartItem {
               align-items: center;
               gap: 0.35rem;
 
-              .item-price-tag {
-                font-size: 0.95rem;
-                font-weight: 700;
-                color: #047857;
+              .sample-mini-badge {
+                font-size: 0.7rem;
+                font-weight: 600;
+                color: #334155;
+                background: #e2e8f0;
+                padding: 0.15rem 0.45rem;
+                border-radius: 4px;
               }
             }
           }
@@ -1034,6 +958,7 @@ interface CartItem {
               display: flex;
               align-items: center;
               gap: 0.45rem;
+              flex-wrap: wrap;
 
               .input-measure-field {
                 display: flex;
@@ -1049,6 +974,19 @@ interface CartItem {
                 &:focus-within {
                   border-color: #0284c7;
                   box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+                }
+
+                .measure-field-label {
+                  padding: 0 0.5rem;
+                  background: #f8fafc;
+                  color: #475569;
+                  font-size: 0.725rem;
+                  font-weight: 700;
+                  height: 100%;
+                  display: flex;
+                  align-items: center;
+                  border-right: 1px solid #e2e8f0;
+                  white-space: nowrap;
                 }
 
                 .measure-input-control {
@@ -1129,6 +1067,8 @@ interface CartItem {
               display: flex;
               justify-content: space-between;
               align-items: center;
+              flex-wrap: wrap;
+              gap: 0.25rem 0.5rem;
               padding-top: 0.25rem;
               border-top: 1px dashed #e2e8f0;
               font-size: 0.675rem;
@@ -1185,6 +1125,29 @@ interface CartItem {
         }
       }
 
+      .clinical-work-summary {
+        background: #f8fafc;
+        border: 1px solid var(--biolab-border);
+        border-radius: 8px;
+        padding: 0.75rem 0.9rem;
+        margin: 0.75rem 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+
+        .work-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 0.5rem;
+          font-size: 0.825rem;
+
+          .work-label { color: var(--biolab-text-muted); }
+          .work-highlight { color: #0284c7; font-size: 0.925rem; }
+          .work-samples { font-weight: 600; color: #334155; text-align: right; }
+        }
+      }
+
       .billing-summary {
         display: flex;
         flex-direction: column;
@@ -1215,10 +1178,15 @@ interface CartItem {
           justify-content: space-between;
           align-items: center;
           gap: 1rem;
+          flex-wrap: wrap;
 
           .discount-input {
-            flex: 1;
+            flex: 1 1 160px;
             max-width: 220px;
+
+            @media (max-width: 480px) {
+              max-width: 100%;
+            }
           }
           .discount-display {
             font-weight: 700;
@@ -1259,8 +1227,15 @@ interface CartItem {
         .payment-fields-row {
           display: flex;
           gap: 0.75rem;
-          .col-pay-amount { flex: 1; min-width: 140px; }
-          .col-pay-method { flex: 1; min-width: 140px; }
+          flex-wrap: wrap;
+          .col-pay-amount { flex: 1 1 140px; min-width: 0; }
+          .col-pay-method { flex: 1 1 140px; min-width: 0; }
+
+          @media (max-width: 480px) {
+            .col-pay-amount, .col-pay-method {
+              flex: 1 1 100%;
+            }
+          }
         }
 
         .balance-display-row {
@@ -1282,7 +1257,9 @@ interface CartItem {
 
       .generate-order-button {
         width: 100%;
-        height: 50px;
+        min-height: 50px;
+        height: auto;
+        padding: 0.6rem 1rem;
         font-weight: 700;
         font-size: 0.95rem;
         background-color: #0284c7 !important;
@@ -1293,6 +1270,10 @@ interface CartItem {
         justify-content: center !important;
         gap: 0.5rem;
         box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25) !important;
+
+        @media (max-width: 480px) {
+          font-size: 0.875rem;
+        }
 
         mat-icon {
           color: #ffffff !important;
@@ -1344,6 +1325,12 @@ export class OrderCreateComponent implements OnInit {
   readonly allStudies = signal<Study[]>([]);
   readonly allProfiles = signal<StudyProfile[]>([]);
   readonly catalogSearchControl = new FormControl('');
+  readonly catalogSearchTerm = signal<string>('');
+
+  onCatalogSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement)?.value ?? '';
+    this.catalogSearchTerm.set(value);
+  }
 
   // Carrito de la Orden y Valores Ingresados
   readonly cartItems = signal<CartItem[]>([]);
@@ -1388,6 +1375,26 @@ export class OrderCreateComponent implements OnInit {
     return Math.max(0, this.grandTotal() - this.initialPaymentAmount());
   });
 
+  readonly totalPlannedAnalyses = computed(() => {
+    const uniqueIds = new Set<string>();
+    for (const it of this.cartItems()) {
+      for (const st of it.studies) {
+        uniqueIds.add(st.studyId);
+      }
+    }
+    return uniqueIds.size;
+  });
+
+  readonly plannedSamples = computed(() => {
+    const samples = new Set<string>();
+    for (const it of this.cartItems()) {
+      for (const st of it.studies) {
+        if (st.sampleType) samples.add(st.sampleType);
+      }
+    }
+    return Array.from(samples);
+  });
+
   readonly canSubmit = computed(() => {
     return !!this.selectedPatient() && this.cartItems().length > 0;
   });
@@ -1395,7 +1402,7 @@ export class OrderCreateComponent implements OnInit {
   // Catálogo filtrado por compatibilidad de sexo del paciente y término de búsqueda
   readonly filteredStudies = computed(() => {
     const patient = this.selectedPatient();
-    const search = (this.catalogSearchControl.value || '').trim().toLowerCase();
+    const search = this.catalogSearchTerm().trim().toLowerCase();
     let list = this.allStudies();
 
     // Filtro por sexo del paciente
@@ -1416,7 +1423,7 @@ export class OrderCreateComponent implements OnInit {
 
   readonly filteredProfiles = computed(() => {
     const patient = this.selectedPatient();
-    const search = (this.catalogSearchControl.value || '').trim().toLowerCase();
+    const search = this.catalogSearchTerm().trim().toLowerCase();
     let list = this.allProfiles();
 
     // Filtro por sexo del paciente
@@ -1506,6 +1513,49 @@ export class OrderCreateComponent implements OnInit {
     this.patientFinancial.set(null);
     this.cartItems.set([]);
     this.enteredValues.set(new Map());
+  }
+
+  openParamsModal(): void {
+    const patient = this.selectedPatient();
+    if (!patient || this.cartItems().length === 0) return;
+
+    const uniqueStudiesMap = new Map<string, OrderParamsDialogStudy>();
+    for (const item of this.cartItems()) {
+      for (const st of item.studies) {
+        if (!uniqueStudiesMap.has(st.studyId)) {
+          uniqueStudiesMap.set(st.studyId, {
+            studyId: st.studyId,
+            studyName: st.studyName,
+            studyCode: st.studyCode,
+            sampleType: st.sampleType,
+            parameters: st.parameters
+          });
+        }
+      }
+    }
+
+    const dialogRef = this.dialog.open(OrderParamsDialogComponent, {
+      width: '920px',
+      maxWidth: '96vw',
+      data: {
+        studies: Array.from(uniqueStudiesMap.values()),
+        enteredValues: this.enteredValues(),
+        notes: this.orderNotesControl.value || '',
+        patientAge: this.patientAge(),
+        patientGender: patient.gender,
+        patientName: `${patient.last_names}, ${patient.first_names}`
+      }
+    });
+
+    dialogRef.afterClosed().subscribe((res: OrderParamsDialogResult | null) => {
+      if (res) {
+        this.enteredValues.set(res.enteredValues);
+        this.orderNotesControl.setValue(res.notes);
+        if (res.action === 'submit_order') {
+          this.submitOrder();
+        }
+      }
+    });
   }
 
   openNewPatientModal(): void {
@@ -1659,24 +1709,16 @@ export class OrderCreateComponent implements OnInit {
 
     const payload: CreateOrderPayload = {
       patient_id: patient.id,
-      discount: this.globalDiscount(),
+      discount: 0,
       notes: this.orderNotesControl.value || undefined,
       items: this.cartItems().map(it => ({
         item_type: it.item_type,
         id: it.id,
-        custom_discount: it.discount || 0
+        custom_discount: 0
       }))
     };
 
-    const initialPayAmount = this.initialPaymentAmount();
-    const initialPay = initialPayAmount > 0 ? {
-      amount: initialPayAmount,
-      payment_method: this.initialPaymentMethodControl.value || 'EFECTIVO',
-      reference_code: this.initialPaymentRefControl.value || undefined,
-      notes: 'Abono inicial en recepción'
-    } : undefined;
-
-    const result = await this.orderService.createOrder(payload, initialPay);
+    const result = await this.orderService.createOrder(payload);
 
     if (result.success && result.data) {
       // Guardar resultados / cantidades ingresadas para cada estudio de la orden
@@ -1689,10 +1731,15 @@ export class OrderCreateComponent implements OnInit {
             const paramId = key.substring(test.study_id.length + 1);
             const param = this.findParameter(test.study_id, paramId);
             const numVal = Number(rawVal);
+            const matchedRange = param ? this.resultService.matchReferenceRange(
+              param as any,
+              this.patientAge(),
+              patient.gender
+            ) : null;
             const interp = param ? this.resultService.getInterpretationInfo(
               numVal,
               param as any,
-              null,
+              matchedRange,
               this.patientAge(),
               patient.gender
             ) : null;
@@ -1701,6 +1748,7 @@ export class OrderCreateComponent implements OnInit {
               parameter_id: paramId,
               numeric_value: !isNaN(numVal) ? numVal : null,
               text_value: isNaN(numVal) ? String(rawVal) : null,
+              reference_range_id: matchedRange?.id || null,
               indicator: interp?.indicator || 'NORMAL',
               notes: interp ? interp.label : null
             });

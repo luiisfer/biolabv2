@@ -211,8 +211,14 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       .add-button {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 0.5rem;
         background-color: #0284c7 !important;
+
+        @media (max-width: 540px) {
+          width: 100%;
+          height: 44px;
+        }
       }
     }
 
@@ -226,11 +232,19 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         flex-wrap: wrap;
 
         .search-field {
-          flex: 1;
-          min-width: 280px;
+          flex: 1 1 240px;
+          min-width: 0;
         }
         .filter-select {
           width: 160px;
+        }
+
+        @media (max-width: 600px) {
+          gap: 0.75rem;
+          .search-field, .filter-select {
+            flex: 1 1 100%;
+            width: 100%;
+          }
         }
       }
     }
@@ -243,7 +257,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 
     .profiles-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
       gap: 1.25rem;
     }
 

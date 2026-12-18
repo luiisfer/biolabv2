@@ -176,6 +176,7 @@ export class OrderService {
           )
         `)
         .eq('id', orderId)
+        .is('deleted_at', null)
         .single();
 
       if (error || !data) {
@@ -260,42 +261,33 @@ export class OrderService {
         p_reason: reason?.trim() || null
       });
 
-      if (!rpcError && rpcRes) {
-        if (rpcRes.success) {
-          return { success: true };
-        } else {
-          return { success: false, error: rpcRes.error || 'No se pudo eliminar la orden.' };
-        }
+      if (!rpcError && rpcRes?.success) {
+        return { success: true };
       }
 
-      // 2. Si la función RPC aún no está creada en la base de datos o dio error de no encontrada, intentar fallback directo
-      const isMissingRpc = rpcError && (
-        rpcError.message?.includes('function') ||
-        rpcError.message?.includes('does not exist') ||
-        rpcError.code === '42883'
-      );
-
-      if (!isMissingRpc && rpcError) {
-        console.error('Error en RPC delete_clinical_order:', rpcError);
-        return { success: false, error: rpcError.message };
+      // Si el RPC denegó explícitamente por permisos de rol o inexistencia, retornar ese mensaje
+      const rpcErrMsg: string = rpcRes?.error || rpcError?.message || '';
+      if (rpcRes && !rpcRes.success && (rpcErrMsg.includes('Operación denegada') || rpcErrMsg.includes('no existe'))) {
+        return { success: false, error: rpcErrMsg };
       }
 
-      // Fallback directo a la tabla orders
+      // 2. Fallback directo sobre public.orders (cubre casos donde la versión previa del RPC fallaba por order_tests_status_check o no existe el RPC)
       const { data: currentOrder } = await this.supabase.client
         .from('orders')
-        .select('notes')
+        .select('order_number, notes')
         .eq('id', orderId)
-        .single();
+        .maybeSingle();
 
       const auditTag = reason ? `[ELIMINADA: ${reason.trim()}]` : '[ELIMINADA POR ADMINISTRADOR]';
       const updatedNotes = currentOrder?.notes
         ? `${currentOrder.notes} | ${auditTag}`
         : auditTag;
+      const deletedAt = new Date().toISOString();
 
       const { error } = await this.supabase.client
         .from('orders')
         .update({
-          deleted_at: new Date().toISOString(),
+          deleted_at: deletedAt,
           notes: updatedNotes
         })
         .eq('id', orderId);
@@ -304,6 +296,17 @@ export class OrderService {
         console.error('Error al eliminar orden (fallback):', error);
         return { success: false, error: error.message };
       }
+
+      // Registrar en bitácora de auditoría sin bloquear si falla
+      const currentUser = this.supabase.currentUser();
+      await this.supabase.client.from('audit_logs').insert({
+        table_name: 'orders',
+        record_id: orderId,
+        action: 'DELETE',
+        old_data: currentOrder?.order_number ? { order_number: currentOrder.order_number } : null,
+        new_data: { deleted_at: deletedAt, reason: auditTag },
+        performed_by: currentUser?.id || null
+      });
 
       return { success: true };
     } catch (err: any) {

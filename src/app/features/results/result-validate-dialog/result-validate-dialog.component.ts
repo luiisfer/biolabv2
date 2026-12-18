@@ -88,6 +88,10 @@ export interface ResultValidateDialogData {
       text-align: center;
       max-width: 480px;
 
+      @media (max-width: 540px) {
+        padding: 1.15rem 1rem;
+      }
+
       .dialog-icon-top {
         width: 56px;
         height: 56px;
@@ -130,6 +134,8 @@ export interface ResultValidateDialogData {
         .info-row {
           display: flex;
           justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 0.25rem 0.5rem;
 
           .label { color: var(--biolab-text-muted); }
           .val-name { color: #0284c7; font-weight: 600; }
@@ -144,7 +150,15 @@ export interface ResultValidateDialogData {
       .dialog-actions {
         display: flex;
         justify-content: flex-end;
+        flex-wrap: wrap;
         gap: 0.65rem;
+
+        @media (max-width: 480px) {
+          button {
+            flex: 1 1 auto;
+            justify-content: center;
+          }
+        }
 
         .btn-validate {
           height: 42px;

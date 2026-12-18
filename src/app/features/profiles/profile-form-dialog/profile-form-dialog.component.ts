@@ -249,6 +249,11 @@ export interface ProfileDialogData {
     .form-row {
       display: flex;
       gap: 1rem;
+
+      @media (max-width: 640px) {
+        flex-direction: column;
+        gap: 0.25rem;
+      }
     }
     .col-6 { flex: 1 1 50%; }
     .full-width { width: 100%; }

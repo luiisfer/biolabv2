@@ -108,10 +108,11 @@ export class ReportService {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
     try {
-      // 1. Pagos del día de hoy
+      // 1. Pagos del día de hoy (solo de órdenes no eliminadas)
       const { data: todayPayments } = await this.supabase.client
         .from('payments')
-        .select('amount')
+        .select('amount, order:orders!inner(deleted_at)')
+        .is('order.deleted_at', null)
         .gte('payment_date', `${todayStr}T00:00:00Z`);
 
       const todayIncome = (todayPayments || []).reduce((acc, p) => acc + Number(p.amount || 0), 0);
@@ -123,10 +124,11 @@ export class ReportService {
         .gte('created_at', `${todayStr}T00:00:00Z`)
         .is('deleted_at', null);
 
-      // 3. Pruebas pendientes o en proceso en laboratorio
+      // 3. Pruebas pendientes o en proceso en laboratorio (solo de órdenes no eliminadas)
       const { count: pendingTestsCount } = await this.supabase.client
         .from('order_tests')
-        .select('id', { count: 'exact', head: true })
+        .select('id, order:orders!inner(deleted_at)', { count: 'exact', head: true })
+        .is('order.deleted_at', null)
         .in('status', ['PENDIENTE', 'EN_PROCESO', 'BORRADOR']);
 
       // 4. Resultados con indicador crítico
@@ -147,10 +149,11 @@ export class ReportService {
       const totalReceivable = pendingOrdersList.reduce((acc, o) => acc + Number(o.balance_due || 0), 0);
       const pendingOrdersCount = pendingOrdersList.length;
 
-      // 6. Ingresos del mes
+      // 6. Ingresos del mes (solo de órdenes no eliminadas)
       const { data: monthPayments } = await this.supabase.client
         .from('payments')
-        .select('amount')
+        .select('amount, order:orders!inner(deleted_at)')
+        .is('order.deleted_at', null)
         .gte('payment_date', monthStart);
 
       const monthIncome = (monthPayments || []).reduce((acc, p) => acc + Number(p.amount || 0), 0);
@@ -358,7 +361,7 @@ export class ReportService {
     try {
       const { data: orders } = await this.supabase.client
         .from('orders')
-        .select('status')
+        .select('test_status')
         .is('deleted_at', null);
 
       const list = orders || [];
@@ -367,23 +370,23 @@ export class ReportService {
       const counts: Record<string, number> = {
         PENDIENTE: 0,
         EN_PROCESO: 0,
-        COMPLETADA: 0,
-        ENTREGADA: 0,
-        CANCELADA: 0
+        COMPLETADO: 0,
+        VALIDADO: 0,
+        ENTREGADO: 0
       };
 
-      list.forEach(o => {
-        if (counts[o.status] !== undefined) {
-          counts[o.status]++;
+      list.forEach((o: any) => {
+        if (counts[o.test_status] !== undefined) {
+          counts[o.test_status]++;
         }
       });
 
       const meta: Record<string, { label: string; color: string }> = {
         PENDIENTE: { label: 'Pendiente', color: '#f59e0b' },
         EN_PROCESO: { label: 'En Proceso', color: '#0284c7' },
-        COMPLETADA: { label: 'Completada', color: '#10b981' },
-        ENTREGADA: { label: 'Entregada', color: '#8b5cf6' },
-        CANCELADA: { label: 'Cancelada', color: '#ef4444' }
+        COMPLETADO: { label: 'Completado', color: '#3b82f6' },
+        VALIDADO: { label: 'Validado', color: '#10b981' },
+        ENTREGADO: { label: 'Entregado', color: '#8b5cf6' }
       };
 
       return Object.keys(counts).map(key => ({
@@ -409,11 +412,7 @@ export class ReportService {
         .select(`
           id,
           order_number,
-          total,
-          amount_paid,
-          balance_due,
-          status,
-          payment_status,
+          test_status,
           created_at,
           patient:patients(id, code, first_names, last_names)
         `)

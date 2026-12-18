@@ -56,16 +56,22 @@ export interface PatientDialogData {
         <mat-dialog-content class="form-content">
           <!-- Código y Documento -->
           <div class="form-row">
-            <mat-form-field appearance="outline" class="col-6">
+            <mat-form-field appearance="outline" class="col-4">
               <mat-label>Código Único</mat-label>
               <input matInput formControlName="code" placeholder="PAC-000001" readonly />
               <mat-icon matPrefix>tag</mat-icon>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="col-6">
+            <mat-form-field appearance="outline" class="col-4">
               <mat-label>Identificación (DPI)</mat-label>
               <input matInput formControlName="identification_document" placeholder="Ej: 2541 68901 0101" />
               <mat-icon matPrefix>badge</mat-icon>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="col-4">
+              <mat-label>NIT</mat-label>
+              <input matInput formControlName="nit" placeholder="Ej: 1234567-8 o CF" />
+              <mat-icon matPrefix>receipt_long</mat-icon>
             </mat-form-field>
           </div>
 
@@ -251,12 +257,21 @@ export interface PatientDialogData {
     .form-content {
       padding: 1rem;
       max-height: 75vh;
+
+      @media (max-width: 600px) {
+        padding: 0.75rem;
+      }
     }
 
     .form-row {
       display: flex;
       gap: 1rem;
       width: 100%;
+
+      @media (max-width: 640px) {
+        flex-direction: column;
+        gap: 0.25rem;
+      }
     }
 
     .col-6 { flex: 1 1 50%; }
@@ -267,6 +282,10 @@ export interface PatientDialogData {
       display: flex;
       align-items: center;
       margin-bottom: 1.35rem;
+
+      @media (max-width: 640px) {
+        margin-bottom: 0.85rem;
+      }
 
       .age-display-box {
         width: 100%;
@@ -327,6 +346,7 @@ export class PatientFormDialogComponent implements OnInit {
   readonly patientForm: FormGroup = this.fb.group({
     code: [''],
     identification_document: [''],
+    nit: [''],
     first_names: ['', [Validators.required, Validators.minLength(2)]],
     last_names: ['', [Validators.required, Validators.minLength(2)]],
     birth_date: ['', [Validators.required]],
@@ -342,6 +362,7 @@ export class PatientFormDialogComponent implements OnInit {
       this.patientForm.patchValue({
         code: this.data.patient.code,
         identification_document: this.data.patient.identification_document || '',
+        nit: this.data.patient.nit || '',
         first_names: this.data.patient.first_names,
         last_names: this.data.patient.last_names,
         birth_date: this.data.patient.birth_date,

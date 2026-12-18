@@ -397,7 +397,7 @@ export class StudyService {
           *,
           profile_studies(
             study:studies(
-              id, code, name, individual_price, sample_type, allowed_gender, is_active,
+              id, code, name, individual_price, sample_type, preparation_instructions, allowed_gender, is_active,
               parameters:study_parameters(
                 *,
                 reference_ranges(*)
@@ -463,7 +463,7 @@ export class StudyService {
           *,
           profile_studies(
             study:studies(
-              id, code, name, individual_price, sample_type, allowed_gender, is_active,
+              id, code, name, individual_price, sample_type, preparation_instructions, allowed_gender, is_active,
               parameters:study_parameters(
                 *,
                 reference_ranges(*)

@@ -126,17 +126,17 @@ import { PatientFormDialogComponent } from '../patient-form-dialog/patient-form-
         <!-- Pestañas de Historial Clínico y Financiero -->
         <mat-card class="detail-tabs-card">
           <mat-tab-group animationDuration="200ms">
-            <!-- PESTAÑA 1: HISTORIAL DE ÓRDENES -->
+            <!-- PESTAÑA 1: HISTORIAL DE ÓRDENES CLÍNICAS -->
             <mat-tab>
               <ng-template mat-tab-label>
-                <mat-icon class="tab-icon">receipt_long</mat-icon>
-                Historial de Órdenes ({{ orders().length }})
+                <mat-icon class="tab-icon">assignment</mat-icon>
+                Órdenes Clínicas ({{ orders().length }})
               </ng-template>
               <div class="tab-content">
                 @if (orders().length === 0) {
                   <div class="empty-tab-state">
                     <mat-icon>description</mat-icon>
-                    <p>El paciente aún no cuenta con órdenes registradas.</p>
+                    <p>El paciente aún no cuenta con órdenes clínicas registradas.</p>
                   </div>
                 } @else {
                   <div class="biolab-table-container">
@@ -155,37 +155,18 @@ import { PatientFormDialogComponent } from '../patient-form-dialog/patient-form-
                         <td mat-cell *matCellDef="let ord">{{ ord.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
                       </ng-container>
 
+                      <!-- Estudios -->
+                      <ng-container matColumnDef="studies_count">
+                        <th mat-header-cell *matHeaderCellDef>Análisis Programados</th>
+                        <td mat-cell *matCellDef="let ord">{{ ord.tests?.length || ord.items?.length || 0 }} pruebas</td>
+                      </ng-container>
+
                       <!-- Estado Clínico -->
                       <ng-container matColumnDef="test_status">
                         <th mat-header-cell *matHeaderCellDef>Estado Clínico</th>
                         <td mat-cell *matCellDef="let ord">
                           <span class="status-badge" [ngClass]="'status-' + ord.test_status.toLowerCase().replace('_', '-')">
                             {{ ord.test_status }}
-                          </span>
-                        </td>
-                      </ng-container>
-
-                      <!-- Total y Saldo -->
-                      <ng-container matColumnDef="total">
-                        <th mat-header-cell *matHeaderCellDef>Total</th>
-                        <td mat-cell *matCellDef="let ord">Q{{ ord.total | number:'1.2-2' }}</td>
-                      </ng-container>
-
-                      <ng-container matColumnDef="balance_due">
-                        <th mat-header-cell *matHeaderCellDef>Saldo</th>
-                        <td mat-cell *matCellDef="let ord">
-                          <span [style.color]="ord.balance_due > 0 ? '#b91c1c' : '#15803d'">
-                            Q{{ ord.balance_due | number:'1.2-2' }}
-                          </span>
-                        </td>
-                      </ng-container>
-
-                      <!-- Estado Pago -->
-                      <ng-container matColumnDef="payment_status">
-                        <th mat-header-cell *matHeaderCellDef>Estado Pago</th>
-                        <td mat-cell *matCellDef="let ord">
-                          <span class="status-badge" [ngClass]="'status-' + ord.payment_status.toLowerCase()">
-                            {{ ord.payment_status }}
                           </span>
                         </td>
                       </ng-container>
@@ -298,12 +279,23 @@ import { PatientFormDialogComponent } from '../patient-form-dialog/patient-form-
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+
       .back-button {
         color: var(--biolab-text-muted);
       }
       .actions-group {
         display: flex;
-        gap: 0.75rem;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+
+        @media (max-width: 540px) {
+          width: 100%;
+          button, a {
+            flex: 1 1 auto;
+          }
+        }
       }
     }
     .loading-state {
@@ -348,7 +340,8 @@ import { PatientFormDialogComponent } from '../patient-form-dialog/patient-form-
           .name-row {
             display: flex;
             align-items: center;
-            gap: 1rem;
+            flex-wrap: wrap;
+            gap: 0.65rem;
             margin-bottom: 0.5rem;
 
             .patient-full-name {
@@ -356,13 +349,17 @@ import { PatientFormDialogComponent } from '../patient-form-dialog/patient-form-
               font-weight: 700;
               margin: 0;
               color: var(--biolab-text-main);
+
+              @media (max-width: 600px) {
+                font-size: 1.25rem;
+              }
             }
           }
 
           .meta-row {
             display: flex;
             flex-wrap: wrap;
-            gap: 1.25rem;
+            gap: 0.5rem 1rem;
             font-size: 0.85rem;
             color: var(--biolab-text-muted);
 
@@ -454,6 +451,10 @@ import { PatientFormDialogComponent } from '../patient-form-dialog/patient-form-
       .tab-content {
         padding: 1.5rem;
 
+        @media (max-width: 600px) {
+          padding: 0.85rem;
+        }
+
         .empty-tab-state {
           text-align: center;
           padding: 2.5rem 1rem;
@@ -503,7 +504,7 @@ export class PatientDetailComponent implements OnInit {
   readonly payments = signal<Payment[]>([]);
   readonly isLoading = signal<boolean>(true);
 
-  readonly orderColumns: string[] = ['order_number', 'created_at', 'test_status', 'total', 'balance_due', 'payment_status', 'actions'];
+  readonly orderColumns: string[] = ['order_number', 'created_at', 'studies_count', 'test_status', 'actions'];
   readonly paymentColumns: string[] = ['payment_date', 'order_number', 'payment_method', 'reference_code', 'amount', 'received_by'];
 
   ngOnInit(): void {

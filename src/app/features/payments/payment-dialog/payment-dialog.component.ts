@@ -137,10 +137,10 @@ export interface PaymentDialogData {
             </div>
 
             <!-- Campo Monto -->
-            <mat-form-field appearance="outline" class="full-width">
+            <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
               <mat-label>Monto a Cobrar</mat-label>
               <input matInput type="number" formControlName="amount" min="0.01" [max]="selectedOrder()!.balance_due" step="0.01" />
-              <span matPrefix>Q</span>
+              <span matTextPrefix style="padding-left: 12px; padding-right: 4px; font-weight: 600;">Q</span>
               @if (paymentForm.get('amount')?.hasError('max')) {
                 <mat-error>El monto no puede exceder el saldo pendiente de Q{{ selectedOrder()!.balance_due | number:'1.2-2' }}</mat-error>
               }
@@ -151,7 +151,7 @@ export interface PaymentDialogData {
 
             <!-- Método de Pago y Referencia -->
             <div class="fields-row">
-              <mat-form-field appearance="outline" class="half-width">
+              <mat-form-field appearance="outline" class="half-width" subscriptSizing="dynamic">
                 <mat-label>Método de Pago</mat-label>
                 <mat-select formControlName="payment_method">
                   <mat-option value="EFECTIVO">Efectivo</mat-option>
@@ -161,17 +161,54 @@ export interface PaymentDialogData {
                 </mat-select>
               </mat-form-field>
 
-              <mat-form-field appearance="outline" class="half-width">
+              <mat-form-field appearance="outline" class="half-width" subscriptSizing="dynamic">
                 <mat-label>No. Referencia / Autorización</mat-label>
                 <input matInput formControlName="reference_code" placeholder="Ej. Depósito 456789..." />
               </mat-form-field>
             </div>
 
             <!-- Observaciones -->
-            <mat-form-field appearance="outline" class="full-width">
+            <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
               <mat-label>Notas u Observaciones del Pago</mat-label>
               <input matInput formControlName="notes" placeholder="Ej. Pago en caja central..." />
             </mat-form-field>
+
+            <!-- Desglose automático según método de pago -->
+            @if (isCardPayment()) {
+              <div class="card-breakdown-box">
+                <div class="cb-row">
+                  <span>Monto aplicado a la orden:</span>
+                  <span>Q{{ baseAmount() | number:'1.2-2' }}</span>
+                </div>
+                <div class="cb-row text-green">
+                  <span>Descuento con Tarjeta (5%):</span>
+                  <span>-Q{{ cardDiscount() | number:'1.2-2' }}</span>
+                </div>
+                <div class="cb-row text-red">
+                  <span>IVA (12%):</span>
+                  <span>-Q{{ cardIva() | number:'1.2-2' }}</span>
+                </div>
+                <div class="cb-row cb-total">
+                  <span>Total neto a recibir (Tarjeta):</span>
+                  <strong>Q{{ cardTotal() | number:'1.2-2' }}</strong>
+                </div>
+              </div>
+            } @else if (isCashOrTransfer() && baseAmount() > 0) {
+              <div class="iva-included-box">
+                <div class="cb-row">
+                  <span>Base imponible (sin IVA):</span>
+                  <span>Q{{ subtotalWithoutIva() | number:'1.2-2' }}</span>
+                </div>
+                <div class="cb-row">
+                  <span>IVA incluido (12%):</span>
+                  <span>Q{{ includedIva() | number:'1.2-2' }}</span>
+                </div>
+                <div class="cb-row cb-total">
+                  <span>Total a cobrar (IVA incluido):</span>
+                  <strong>Q{{ baseAmount() | number:'1.2-2' }}</strong>
+                </div>
+              </div>
+            }
 
             <!-- Saldo posterior proyectado -->
             <div class="projected-balance-box">
@@ -201,12 +238,17 @@ export interface PaymentDialogData {
   `,
   styles: [`
     .payment-dialog-container {
-      padding: 1.5rem;
-      min-width: 520px;
-      max-width: 600px;
+      padding: 1rem 1.25rem;
+      min-width: 500px;
+      max-width: 580px;
+      max-height: 92vh;
+      overflow-y: auto;
+      box-sizing: border-box;
 
       @media (max-width: 640px) {
-        min-width: 100%;
+        min-width: 0;
+        width: 100%;
+        padding: 1rem;
       }
     }
 
@@ -340,6 +382,8 @@ export interface PaymentDialogData {
       .financial-balance-strip {
         display: flex;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
         background: #ffffff;
         border: 1px solid var(--biolab-border);
         border-radius: 6px;
@@ -373,6 +417,7 @@ export interface PaymentDialogData {
       .quick-amount-buttons {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 0.5rem;
         margin-bottom: 0.25rem;
 
@@ -393,10 +438,52 @@ export interface PaymentDialogData {
       .fields-row {
         display: flex;
         gap: 0.75rem;
+
+        @media (max-width: 540px) {
+          flex-direction: column;
+          gap: 0.5rem;
+        }
       }
 
       .full-width { width: 100%; }
       .half-width { flex: 1; }
+
+      .card-breakdown-box,
+      .iva-included-box {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding: 0.75rem 0.9rem;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-radius: 8px;
+        font-size: 0.84rem;
+        color: #1e293b;
+        margin-bottom: 0.5rem;
+
+        .cb-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+
+        .cb-total {
+          margin-top: 0.25rem;
+          padding-top: 0.4rem;
+          border-top: 1px dashed #fcd34d;
+          font-size: 0.94rem;
+          color: #0f172a;
+        }
+      }
+
+      .iva-included-box {
+        background: #f0f9ff;
+        border-color: #bae6fd;
+
+        .cb-total {
+          border-top-color: #7dd3fc;
+        }
+      }
 
       .projected-balance-box {
         display: flex;
@@ -412,8 +499,16 @@ export interface PaymentDialogData {
       .form-actions {
         display: flex;
         justify-content: flex-end;
+        flex-wrap: wrap;
         gap: 0.75rem;
         margin-top: 1rem;
+
+        @media (max-width: 540px) {
+          button {
+            flex: 1 1 auto;
+            justify-content: center;
+          }
+        }
 
         .btn-confirm-pay {
           height: 44px;
@@ -458,6 +553,39 @@ export class PaymentDialogComponent implements OnInit {
     reference_code: new FormControl(''),
     notes: new FormControl('')
   });
+
+  isCardPayment(): boolean {
+    return this.paymentForm.get('payment_method')?.value === 'TARJETA';
+  }
+
+  isCashOrTransfer(): boolean {
+    const method = this.paymentForm.get('payment_method')?.value;
+    return method === 'EFECTIVO' || method === 'TRANSFERENCIA';
+  }
+
+  baseAmount(): number {
+    return Number(this.paymentForm.get('amount')?.value || 0);
+  }
+
+  subtotalWithoutIva(): number {
+    return Math.round((this.baseAmount() / 1.12) * 100) / 100;
+  }
+
+  includedIva(): number {
+    return Math.round((this.baseAmount() - this.subtotalWithoutIva()) * 100) / 100;
+  }
+
+  cardDiscount(): number {
+    return Math.round(this.baseAmount() * 0.05 * 100) / 100;
+  }
+
+  cardIva(): number {
+    return Math.round(this.baseAmount() * 0.12 * 100) / 100;
+  }
+
+  cardTotal(): number {
+    return Math.max(0, Math.round((this.baseAmount() - this.cardDiscount() - this.cardIva()) * 100) / 100);
+  }
 
   get projectedBalance(): () => number {
     return () => {
@@ -537,12 +665,19 @@ export class PaymentDialogComponent implements OnInit {
 
     this.isSubmitting.set(true);
     try {
+      const method = this.paymentForm.value.payment_method as PaymentMethod;
+      let finalNotes = this.paymentForm.value.notes?.trim() || '';
+      if (method === 'TARJETA') {
+        const cardTag = `[Tarjeta: Desc. 5% -Q${this.cardDiscount().toFixed(2)}, IVA 12% -Q${this.cardIva().toFixed(2)}, Total Neto Q${this.cardTotal().toFixed(2)}]`;
+        finalNotes = finalNotes ? `${finalNotes} | ${cardTag}` : cardTag;
+      }
+
       const res = await this.paymentService.registerPayment({
         order_id: ord.id,
         amount,
-        payment_method: this.paymentForm.value.payment_method as PaymentMethod,
+        payment_method: method,
         reference_code: this.paymentForm.value.reference_code || undefined,
-        notes: this.paymentForm.value.notes || undefined
+        notes: finalNotes || undefined
       });
 
       if (!res.success) {

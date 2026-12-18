@@ -37,71 +37,121 @@ export class ResultService {
    * Identificar automáticamente el rango de referencia que corresponde a la edad y sexo del paciente
    */
   matchReferenceRange(param: StudyParameter, patientAge: number, patientGender: string): ReferenceRange | null {
-    const isUrico = param.code === 'AC_URICO' || param.name?.toLowerCase().includes('úrico') || param.name?.toLowerCase().includes('urico');
+    if (!param) return null;
 
-    if (!param.reference_ranges || param.reference_ranges.length === 0) {
-      if (isUrico) {
-        if (patientAge < 18) {
-          return {
-            id: 'rr-urico-ninos',
-            parameter_id: param.id,
-            gender: 'AMBOS',
-            age_min_years: 0,
-            age_max_years: 17,
-            min_value: 2.00,
-            max_value: 5.50,
-            critical_low: 1.99,
-            critical_high: 5.51,
-            unit: 'mg/dL',
-            condition_notes: 'Niños (sangre) - Rango habitual: 2.0 – 5.5 mg/dL | Hiperuricemia: > 5.5 mg/dL | Hipouricemia: < 2.0 mg/dL',
-            is_active: true
-          };
-        } else if (patientGender === 'F') {
-          return {
-            id: 'rr-urico-mujeres',
-            parameter_id: param.id,
-            gender: 'F',
-            age_min_years: 18,
-            age_max_years: 120,
-            min_value: 2.40,
-            max_value: 6.00,
-            critical_low: 2.00,
-            critical_high: 6.01,
-            unit: 'mg/dL',
-            condition_notes: 'Mujeres adultas (sangre) - Rango habitual: 2.4 – 6.0 mg/dL | Hiperuricemia: > 6.0 mg/dL | Hipouricemia: ≤ 2.0 mg/dL',
-            is_active: true
-          };
-        } else {
-          return {
-            id: 'rr-urico-hombres',
-            parameter_id: param.id,
-            gender: 'M',
-            age_min_years: 18,
-            age_max_years: 120,
-            min_value: 3.40,
-            max_value: 7.00,
-            critical_low: 2.00,
-            critical_high: 7.01,
-            unit: 'mg/dL',
-            condition_notes: 'Hombres adultos (sangre) - Rango habitual: 3.4 – 7.0 mg/dL | Hiperuricemia: > 7.0 mg/dL | Hipouricemia: ≤ 2.0 mg/dL',
-            is_active: true
-          };
-        }
-      }
-      return null;
+    const hasValidBounds = (r?: ReferenceRange | null) =>
+      !!r && (
+        (r.min_value !== null && r.min_value !== undefined) ||
+        (r.max_value !== null && r.max_value !== undefined) ||
+        !!r.expected_text ||
+        (r.critical_low !== null && r.critical_low !== undefined) ||
+        (r.critical_high !== null && r.critical_high !== undefined)
+      );
+
+    if (param.reference_ranges && param.reference_ranges.length > 0) {
+      // 1. Filtrar por sexo, edad y que tenga valores definidos
+      const matchedValid = param.reference_ranges.find(r => {
+        const matchGender = r.gender === 'AMBOS' || r.gender === patientGender;
+        const matchAge = patientAge >= (r.age_min_years ?? 0) && patientAge <= (r.age_max_years ?? 120);
+        return matchGender && matchAge && (r.is_active !== false) && hasValidBounds(r);
+      });
+      if (matchedValid) return matchedValid;
+
+      // 2. Filtrar por sexo y que tenga valores definidos
+      const genderValid = param.reference_ranges.find(r =>
+        (r.gender === 'AMBOS' || r.gender === patientGender) && (r.is_active !== false) && hasValidBounds(r)
+      );
+      if (genderValid) return genderValid;
+
+      // 3. Cualquier rango configurado con valores definidos en ese parámetro
+      const anyValid = param.reference_ranges.find(r => hasValidBounds(r));
+      if (anyValid) return anyValid;
     }
 
-    // 1. Filtrar por sexo y edad
-    const matched = param.reference_ranges.find(r => {
-      const matchGender = r.gender === 'AMBOS' || r.gender === patientGender;
-      const matchAge = patientAge >= r.age_min_years && patientAge <= r.age_max_years;
-      return matchGender && matchAge && r.is_active;
+    // 4. Respaldo clínico estándar cuando el parámetro aún no tiene rangos cargados en base de datos
+    return this.getStandardClinicalRangeFallback(param, patientAge, patientGender);
+  }
+
+  /**
+   * Respaldo de rangos clínicos de referencia estándar por código/nombre del parámetro
+   */
+  private getStandardClinicalRangeFallback(param: StudyParameter, patientAge: number, patientGender: string): ReferenceRange | null {
+    const rawKey = `${param.code || ''} ${param.name || ''}`
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+    const makeRange = (min: number | null, max: number | null, unit?: string, expectedText?: string): ReferenceRange => ({
+      id: `fallback-${param.id}`,
+      parameter_id: param.id,
+      gender: (patientGender === 'M' || patientGender === 'F') ? patientGender : 'AMBOS',
+      age_min_years: 0,
+      age_max_years: 120,
+      min_value: min,
+      max_value: max,
+      expected_text: expectedText || null,
+      unit: unit || param.unit,
+      is_active: true
     });
 
-    if (matched) return matched;
+    if (rawKey.includes('urico')) {
+      if (patientAge < 18) return makeRange(2.0, 5.5, 'mg/dL');
+      return patientGender === 'F' ? makeRange(2.4, 6.0, 'mg/dL') : makeRange(3.4, 7.0, 'mg/dL');
+    }
+    if (rawKey.includes('hdl')) {
+      if (patientAge < 18) return makeRange(45, 85, 'mg/dL');
+      return patientGender === 'F' ? makeRange(50, 90, 'mg/dL') : makeRange(40, 80, 'mg/dL');
+    }
+    if (rawKey.includes('ldl')) {
+      return patientAge < 18 ? makeRange(0, 110, 'mg/dL') : makeRange(0, 100, 'mg/dL');
+    }
+    if (rawKey.includes('colesterol')) {
+      return patientAge < 18 ? makeRange(100, 170, 'mg/dL') : makeRange(100, 200, 'mg/dL');
+    }
+    if (rawKey.includes('triglicerido')) {
+      return patientAge < 18 ? makeRange(30, 90, 'mg/dL') : makeRange(35, 150, 'mg/dL');
+    }
+    if (rawKey.includes('glucosa') && !rawKey.includes('orina') && !rawKey.includes('ego')) {
+      return makeRange(70, 100, 'mg/dL');
+    }
+    if (rawKey.includes('creatinina')) {
+      if (patientAge < 18) return makeRange(0.3, 0.9, 'mg/dL');
+      return patientGender === 'F' ? makeRange(0.6, 1.1, 'mg/dL') : makeRange(0.7, 1.3, 'mg/dL');
+    }
+    if (rawKey.includes('bun') || rawKey.includes('nitrogeno')) {
+      return patientAge < 18 ? makeRange(5, 18, 'mg/dL') : makeRange(7, 20, 'mg/dL');
+    }
+    if (rawKey.includes('urea')) {
+      return patientAge < 18 ? makeRange(11, 39, 'mg/dL') : makeRange(15, 45, 'mg/dL');
+    }
+    if (rawKey.includes('folico')) {
+      return makeRange(3.1, 20.5, 'ng/mL');
+    }
+    if (rawKey.includes('hemoglobina') && !rawKey.includes('orina') && !rawKey.includes('ego')) {
+      if (patientAge < 18) return makeRange(11.5, 15.5, 'g/dL');
+      return patientGender === 'F' ? makeRange(12.0, 16.0, 'g/dL') : makeRange(13.5, 17.5, 'g/dL');
+    }
+    if (rawKey.includes('hematocrito')) {
+      if (patientAge < 18) return makeRange(34, 44, '%');
+      return patientGender === 'F' ? makeRange(36.1, 44.3, '%') : makeRange(40.7, 50.3, '%');
+    }
+    if (rawKey.includes('plaqueta')) {
+      return makeRange(150, 450, '10^3/µL');
+    }
+    if (rawKey.includes('densidad')) {
+      return makeRange(1.010, 1.030, 'g/mL');
+    }
+    if (rawKey === 'ph' || rawKey.includes('ph ')) {
+      return makeRange(5.0, 7.0, 'pH');
+    }
+    if (param.data_type === 'POSITIVE_NEGATIVE') {
+      return makeRange(null, null, param.unit, 'NEGATIVO');
+    }
+    if (param.data_type === 'REACTIVE_NON_REACTIVE') {
+      return makeRange(null, null, param.unit, 'NO REACTIVO');
+    }
 
-    // 2. Si no hubo coincidencia exacta de edad, buscar rango general para el sexo o ambos
-    return param.reference_ranges.find(r => (r.gender === 'AMBOS' || r.gender === patientGender) && r.is_active) || null;
+    return null;
   }
 
   /**
@@ -148,7 +198,7 @@ export class ResultService {
     } else if (range) {
       const gStr = range.gender === 'M' ? 'Hombres' : (range.gender === 'F' ? 'Mujeres' : 'Adultos');
       groupName = `${gStr} (${range.age_min_years}-${range.age_max_years} años)`;
-      rangeText = range.min_value !== undefined && range.max_value !== undefined
+      rangeText = (range.min_value !== null && range.min_value !== undefined && range.max_value !== null && range.max_value !== undefined)
         ? `${range.min_value} – ${range.max_value} ${range.unit || param.unit || ''}`.trim()
         : (range.expected_text || 'Rango estándar');
       lowThreshold = range.critical_low !== null && range.critical_low !== undefined ? Number(range.critical_low) : undefined;
@@ -304,9 +354,9 @@ export class ResultService {
         .select(`
           *,
           study:studies(*),
-          order:orders(
-            id, order_number, created_at, test_status, payment_status,
-            patient:patients(id, code, first_names, last_names, gender, birth_date, identification_document, phone)
+          order:orders!inner(
+            id, order_number, created_at, test_status, payment_status, deleted_at,
+            patient:patients(id, code, first_names, last_names, gender, birth_date, identification_document, phone, email)
           ),
           results(
             id, version, status, is_latest, technician_id, validated_by, validation_date, technician_notes, validation_notes, created_at,
@@ -316,7 +366,9 @@ export class ResultService {
             technician:user_profiles!technician_id(id, full_name),
             validator:user_profiles!validated_by(id, full_name)
           )
-        `, { count: 'exact' });
+        `, { count: 'exact' })
+        .is('order.deleted_at', null)
+        .neq('status', 'CANCELADO');
 
       if (options?.status) {
         query = query.eq('status', options.status);
@@ -339,6 +391,7 @@ export class ResultService {
         const { data: matchedOrders } = await this.supabase.client
           .from('orders')
           .select('id')
+          .is('deleted_at', null)
           .ilike('order_number', `%${term}%`);
 
         const { data: matchedPatients } = await this.supabase.client
@@ -357,6 +410,7 @@ export class ResultService {
           const { data: pOrders } = await this.supabase.client
             .from('orders')
             .select('id')
+            .is('deleted_at', null)
             .in('patient_id', patientIds);
           const pOrderIds = pOrders?.map(o => o.id) || [];
           if (pOrderIds.length > 0) orClauses.push(`order_id.in.(${pOrderIds.join(',')})`);
@@ -798,18 +852,28 @@ export class ResultService {
 
       if (oErr || !order) return { order: null, tests: [], error: oErr?.message || 'Orden no encontrada.' };
 
-      // 2. Obtener tests con resultados y valores
+      // 2. Obtener tests con resultados, categorías, parámetros y todos sus rangos de referencia
       const { data: tests, error: tErr } = await this.supabase.client
         .from('order_tests')
         .select(`
           *,
-          study:studies(*),
+          study:studies(
+            *,
+            category:study_categories(*),
+            parameters:study_parameters(
+              *,
+              reference_ranges(*)
+            )
+          ),
           validator:user_profiles!order_tests_validated_by_fkey(id, full_name, license_number, role),
           results(
             id, version, status, is_latest, technician_notes, validation_notes,
             values:result_values(
-              id, numeric_value, text_value, qualitative_value, indicator, notes,
-              parameter:study_parameters(*),
+              id, parameter_id, numeric_value, text_value, qualitative_value, indicator, notes,
+              parameter:study_parameters(
+                *,
+                reference_ranges(*)
+              ),
               reference_range:reference_ranges(*)
             )
           )
@@ -818,7 +882,57 @@ export class ResultService {
 
       if (tErr) return { order, tests: [], error: tErr.message };
 
-      return { order, tests: tests || [] };
+      // 3. Resolver automáticamente el rango de referencia de cada parámetro según edad y sexo del paciente
+      const patientAge = order.patient?.age ?? this.calculateAge(order.patient?.birth_date);
+      const patientGender = order.patient?.gender || 'AMBOS';
+
+      const hasValidRange = (r: any) =>
+        !!r && (
+          (r.min_value !== null && r.min_value !== undefined) ||
+          (r.max_value !== null && r.max_value !== undefined) ||
+          !!r.expected_text ||
+          (r.critical_low !== null && r.critical_low !== undefined) ||
+          (r.critical_high !== null && r.critical_high !== undefined)
+        );
+
+      const enrichedTests = (tests || []).map((t: any) => {
+        const studyParams: StudyParameter[] = (t.study?.parameters || [])
+          .map((sp: StudyParameter) => ({
+            ...sp,
+            matched_range: this.matchReferenceRange(sp, patientAge, patientGender)
+          }))
+          .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0));
+        if (t.study) {
+          t.study = { ...t.study, parameters: studyParams };
+        }
+        const results = (t.results || []).map((res: any) => {
+          const values = (res.values || [])
+            .map((rv: any) => {
+              const fullParam: StudyParameter =
+                rv.parameter ||
+                studyParams.find(sp => sp.id === rv.parameter_id) ||
+                null;
+
+              let resolvedRange = hasValidRange(rv.reference_range) ? rv.reference_range : null;
+              if (!resolvedRange && fullParam) {
+                resolvedRange = this.matchReferenceRange(fullParam, patientAge, patientGender);
+              }
+
+              return {
+                ...rv,
+                parameter: fullParam,
+                reference_range: resolvedRange
+              };
+            })
+            .sort((a: any, b: any) => (a.parameter?.display_order ?? 0) - (b.parameter?.display_order ?? 0));
+
+          return { ...res, values };
+        });
+
+        return { ...t, results };
+      });
+
+      return { order, tests: enrichedTests };
     } catch (err: any) {
       return { order: null, tests: [], error: err.message };
     }

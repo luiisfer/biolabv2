@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -6,7 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
 import { Order } from '../../../core/models';
-import { PdfService } from '../../../core/services/pdf.service';
+import { SupabaseService } from '../../../core/services/supabase.service';
 
 export interface OrderSuccessDialogData {
   order: Order;
@@ -29,8 +29,8 @@ export interface OrderSuccessDialogData {
         <mat-icon>check_circle</mat-icon>
       </div>
 
-      <h2 mat-dialog-title class="dialog-title">¡Orden Registrada con Éxito!</h2>
-      <p class="dialog-subtitle">La orden clínica ha sido generada y los estudios han sido programados.</p>
+      <h2 mat-dialog-title class="dialog-title">¡Orden Clínica Registrada!</h2>
+      <p class="dialog-subtitle">Los estudios han sido enviados a la cola de trabajo de laboratorio.</p>
 
       <div class="order-summary-box">
         <div class="summary-item">
@@ -44,37 +44,38 @@ export interface OrderSuccessDialogData {
         <mat-divider></mat-divider>
         <div class="summary-row">
           <div>
-            <span class="label">Total Orden</span>
-            <span class="val">Q{{ data.order.total | number:'1.2-2' }}</span>
+            <span class="label">Análisis a Trabajar</span>
+            <span class="val">{{ data.order.tests?.length || 0 }} pruebas</span>
           </div>
           <div>
-            <span class="label">Abonado</span>
-            <span class="val green">Q{{ data.order.amount_paid | number:'1.2-2' }}</span>
-          </div>
-          <div>
-            <span class="label">Saldo Pendiente</span>
-            <span class="val" [ngClass]="data.order.balance_due > 0 ? 'red' : 'green'">
-              Q{{ data.order.balance_due | number:'1.2-2' }}
-            </span>
+            <span class="label">Estado Clínico</span>
+            <span class="val blue">{{ data.order.test_status || 'PENDIENTE' }}</span>
           </div>
         </div>
       </div>
 
       <div class="action-buttons-group">
-        <button mat-flat-button color="primary" class="btn-action" (click)="downloadPdf()">
-          <mat-icon>download</mat-icon> Descargar Comprobante PDF
+        <button mat-flat-button color="primary" class="btn-action" [routerLink]="['/orders', data.order.id]" (click)="dialogRef.close('view')">
+          <mat-icon>visibility</mat-icon> Ver Ficha de la Orden Clínica
         </button>
 
-        <button mat-stroked-button color="primary" class="btn-action" (click)="printPdf()">
-          <mat-icon>print</mat-icon> Imprimir Comprobante
+        <button mat-stroked-button color="primary" class="btn-action" routerLink="/results" (click)="dialogRef.close('results')">
+          <mat-icon>biotech</mat-icon> Ir a Captura de Resultados
         </button>
 
-        <button mat-button class="btn-action" [routerLink]="['/orders', data.order.id]" (click)="dialogRef.close('view')">
-          <mat-icon>visibility</mat-icon> Ver Ficha de la Orden
-        </button>
+        @if (canAccessBilling()) {
+          <button
+            mat-stroked-button
+            class="btn-action billing-btn"
+            [routerLink]="['/receivables']"
+            [queryParams]="{ search: data.order.order_number }"
+            (click)="dialogRef.close('billing')">
+            <mat-icon>request_quote</mat-icon> Ir a Cuentas por Cobrar (Registrar Pago)
+          </button>
+        }
 
         <button mat-button class="btn-action close-btn" (click)="dialogRef.close('new')">
-          <span>Crear Otra Orden</span>
+          <span>Registrar Otra Orden Clínica</span>
         </button>
       </div>
     </div>
@@ -132,16 +133,12 @@ export interface OrderSuccessDialogData {
       .summary-item {
         display: flex;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.5rem;
         font-size: 0.875rem;
 
-        .label {
-          color: var(--biolab-text-muted);
-        }
-        .order-num {
-          color: #0284c7;
-          font-family: monospace;
-          font-size: 1rem;
-        }
+        .label { color: var(--biolab-text-muted); }
+        .order-num { color: #0284c7; font-family: monospace; font-size: 1rem; }
       }
 
       .summary-row {
@@ -165,8 +162,7 @@ export interface OrderSuccessDialogData {
             font-weight: 700;
             color: var(--biolab-text-main);
 
-            &.green { color: #047857; }
-            &.red { color: #b91c1c; }
+            &.blue { color: #0284c7; }
           }
         }
       }
@@ -188,6 +184,11 @@ export interface OrderSuccessDialogData {
         font-weight: 600;
       }
 
+      .billing-btn {
+        color: #047857;
+        border-color: #a7f3d0;
+      }
+
       .close-btn {
         color: var(--biolab-text-muted);
       }
@@ -197,16 +198,10 @@ export interface OrderSuccessDialogData {
 export class OrderSuccessDialogComponent {
   readonly dialogRef = inject(MatDialogRef<OrderSuccessDialogComponent>);
   readonly data: OrderSuccessDialogData = inject(MAT_DIALOG_DATA);
-  private pdfService = inject(PdfService);
+  private supabase = inject(SupabaseService);
 
-  async downloadPdf(): Promise<void> {
-    const doc = await this.pdfService.generateOrderReceiptPdf(this.data.order);
-    doc.save(`Comprobante_${this.data.order.order_number}.pdf`);
-  }
-
-  async printPdf(): Promise<void> {
-    const doc = await this.pdfService.generateOrderReceiptPdf(this.data.order);
-    const blobUrl = doc.output('bloburl');
-    window.open(blobUrl, '_blank');
-  }
+  readonly canAccessBilling = computed(() => {
+    const role = this.supabase.currentRole();
+    return role === 'ADMIN' || role === 'RECEPCIONISTA';
+  });
 }

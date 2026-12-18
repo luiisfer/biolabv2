@@ -4,6 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
 import { MatTableModule } from '@angular/material/table';
+import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -31,6 +32,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
     ReactiveFormsModule,
     MatCardModule,
     MatTableModule,
+    MatSortModule,
     MatPaginatorModule,
     MatFormFieldModule,
     MatInputModule,
@@ -123,11 +125,11 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
             </button>
           </div>
         } @else {
-          <div class="biolab-table-container">
-            <table mat-table [dataSource]="studies()">
+          <div class="biolab-table-container desktop-only-table">
+            <table mat-table [dataSource]="studies()" matSort (matSortChange)="onSortChange($event)">
               <!-- Código -->
               <ng-container matColumnDef="code">
-                <th mat-header-cell *matHeaderCellDef>Código</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Código</th>
                 <td mat-cell *matCellDef="let s">
                   <span class="study-code">{{ s.code }}</span>
                 </td>
@@ -135,7 +137,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 
               <!-- Nombre -->
               <ng-container matColumnDef="name">
-                <th mat-header-cell *matHeaderCellDef>Estudio Clínico</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Estudio Clínico</th>
                 <td mat-cell *matCellDef="let s">
                   <div class="study-name-cell">
                     <span class="name-bold">{{ s.name }}</span>
@@ -150,7 +152,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 
               <!-- Área / Categoría -->
               <ng-container matColumnDef="category">
-                <th mat-header-cell *matHeaderCellDef>Área / Sección</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Área / Sección</th>
                 <td mat-cell *matCellDef="let s">
                   <span class="category-chip">{{ s.category?.name || 'General' }}</span>
                 </td>
@@ -158,7 +160,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 
               <!-- Precio Individual -->
               <ng-container matColumnDef="price">
-                <th mat-header-cell *matHeaderCellDef>Precio Individual</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Precio Individual</th>
                 <td mat-cell *matCellDef="let s">
                   <span class="price-tag">Q{{ s.individual_price | number:'1.2-2' }}</span>
                 </td>
@@ -177,7 +179,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 
               <!-- Sexo Permitido -->
               <ng-container matColumnDef="allowed_gender">
-                <th mat-header-cell *matHeaderCellDef>Sexo</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Sexo</th>
                 <td mat-cell *matCellDef="let s">
                   <span class="gender-tag" [ngClass]="s.allowed_gender.toLowerCase()">
                     {{ s.allowed_gender === 'AMBOS' ? 'Ambos' : (s.allowed_gender === 'M' ? 'Masc' : 'Fem') }}
@@ -187,7 +189,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 
               <!-- Estado -->
               <ng-container matColumnDef="is_active">
-                <th mat-header-cell *matHeaderCellDef>Estado</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>Estado</th>
                 <td mat-cell *matCellDef="let s">
                   <span class="status-badge" [ngClass]="s.is_active ? 'status-validado' : 'status-borrador'">
                     {{ s.is_active ? 'Activo' : 'Inactivo' }}
@@ -224,15 +226,73 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
               <tr mat-header-row *matHeaderRowDef="columns"></tr>
               <tr mat-row *matRowDef="let row; columns: columns;"></tr>
             </table>
-
-            <mat-paginator 
-              [length]="totalCount()" 
-              [pageSize]="pageSize" 
-              [pageSizeOptions]="[10, 20, 50]" 
-              (page)="onPageChange($event)"
-              showFirstLastButtons>
-            </mat-paginator>
           </div>
+
+          <!-- Vista de Tarjetas Operativas para Móviles -->
+          <div class="mobile-cards-list">
+            @for (s of studies(); track s.id) {
+              <div class="mobile-data-card">
+                <div class="m-card-header">
+                  <span class="study-code">{{ s.code }}</span>
+                  <div class="m-card-badges">
+                    <span class="category-chip">{{ s.category?.name || 'General' }}</span>
+                    <span class="status-badge" [ngClass]="s.is_active ? 'status-validado' : 'status-borrador'">
+                      {{ s.is_active ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="m-card-body">
+                  <span class="m-card-title">{{ s.name }}</span>
+                  @if (s.preparation_instructions) {
+                    <span class="m-card-subtitle">
+                      <mat-icon>info</mat-icon> {{ s.preparation_instructions }}
+                    </span>
+                  }
+                </div>
+
+                <div class="m-card-grid">
+                  <div class="m-field">
+                    <span class="m-label">Precio</span>
+                    <span class="m-val price-tag">Q{{ s.individual_price | number:'1.2-2' }}</span>
+                  </div>
+                  <div class="m-field">
+                    <span class="m-label">Sexo / Entrega</span>
+                    <span class="m-val">
+                      {{ s.allowed_gender === 'AMBOS' ? 'Ambos' : (s.allowed_gender === 'M' ? 'Masc' : 'Fem') }} • {{ s.estimated_time_hours }}h
+                    </span>
+                  </div>
+                  <div class="m-field full-span">
+                    <span class="m-label">Muestra Biológica</span>
+                    <span class="m-val">{{ s.sample_type }}</span>
+                  </div>
+                </div>
+
+                <div class="m-card-actions">
+                  <button mat-stroked-button color="primary" class="btn-m-grow" (click)="openEditDialog(s)">
+                    <mat-icon>edit</mat-icon> Editar
+                  </button>
+                  <button mat-stroked-button color="accent" class="btn-m-grow" (click)="openParametersDialog(s)">
+                    <mat-icon>tune</mat-icon> Límites
+                  </button>
+                  <button mat-icon-button (click)="viewProfilesWithStudy(s)" aria-label="Ver perfiles">
+                    <mat-icon>view_list</mat-icon>
+                  </button>
+                  <button mat-icon-button (click)="confirmToggleStatus(s)" [color]="s.is_active ? 'warn' : 'accent'" aria-label="Cambiar estado">
+                    <mat-icon>{{ s.is_active ? 'block' : 'check_circle' }}</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          <mat-paginator 
+            [length]="totalCount()" 
+            [pageSize]="pageSize" 
+            [pageSizeOptions]="[10, 20, 50]" 
+            (page)="onPageChange($event)"
+            showFirstLastButtons>
+          </mat-paginator>
         }
       </div>
     </div>
@@ -263,8 +323,14 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       .add-button {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 0.5rem;
         background-color: #0284c7 !important;
+
+        @media (max-width: 540px) {
+          width: 100%;
+          height: 44px;
+        }
       }
     }
 
@@ -278,14 +344,25 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         flex-wrap: wrap;
 
         .search-field {
-          flex: 1;
-          min-width: 260px;
+          flex: 2 1 250px;
+          min-width: 230px;
         }
         .filter-select {
-          width: 200px;
+          flex: 1 1 200px;
+          min-width: 190px;
         }
         .filter-select-sm {
-          width: 140px;
+          flex: 1 1 150px;
+          min-width: 145px;
+        }
+
+        @media (max-width: 640px) {
+          gap: 0.75rem;
+          .search-field, .filter-select, .filter-select-sm {
+            flex: 1 1 100%;
+            min-width: 0;
+            width: 100%;
+          }
         }
       }
     }
@@ -417,7 +494,7 @@ export class StudyListComponent implements OnInit {
   readonly genderControl = new FormControl<AllowedGender>('AMBOS');
   readonly activeOnlyControl = new FormControl(true);
 
-  readonly columns: string[] = ['code', 'name', 'category', 'price', 'sample_type', 'allowed_gender', 'is_active', 'actions'];
+  readonly columns: string[] = ['code', 'name', 'category', 'price', 'allowed_gender', 'is_active', 'actions'];
 
   pageSize = 10;
   currentPage = 0;
@@ -500,6 +577,54 @@ export class StudyListComponent implements OnInit {
         this.loadStudies();
       }
     });
+  }
+
+  onSortChange(sort: Sort): void {
+    const data = [...this.studies()];
+    if (!sort.active || sort.direction === '') {
+      this.loadStudies();
+      return;
+    }
+
+    const isAsc = sort.direction === 'asc';
+    data.sort((a, b) => {
+      let valA: string | number = '';
+      let valB: string | number = '';
+
+      switch (sort.active) {
+        case 'code':
+          valA = a.code || '';
+          valB = b.code || '';
+          break;
+        case 'name':
+          valA = a.name || '';
+          valB = b.name || '';
+          break;
+        case 'category':
+          valA = a.category?.name || '';
+          valB = b.category?.name || '';
+          break;
+        case 'price':
+          valA = Number(a.individual_price || 0);
+          valB = Number(b.individual_price || 0);
+          break;
+        case 'allowed_gender':
+          valA = a.allowed_gender || '';
+          valB = b.allowed_gender || '';
+          break;
+        case 'is_active':
+          valA = a.is_active ? 1 : 0;
+          valB = b.is_active ? 1 : 0;
+          break;
+      }
+
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return (valA - valB) * (isAsc ? 1 : -1);
+      }
+      return String(valA).localeCompare(String(valB), 'es', { sensitivity: 'base' }) * (isAsc ? 1 : -1);
+    });
+
+    this.studies.set(data);
   }
 
   openParametersDialog(study: Study): void {

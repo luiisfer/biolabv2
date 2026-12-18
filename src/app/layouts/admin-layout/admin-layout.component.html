@@ -38,16 +38,26 @@
   </mat-toolbar>
 
   <!-- Sidebar y Contenido -->
-  <mat-sidenav-container class="sidenav-container">
-    <mat-sidenav [opened]="isSidebarOpen()" mode="side" class="sidebar">
+  <mat-sidenav-container class="sidenav-container" [hasBackdrop]="isMobile()">
+    <mat-sidenav
+      [opened]="isSidebarOpen()"
+      [mode]="isMobile() ? 'over' : 'side'"
+      [autoFocus]="false"
+      (closedStart)="isSidebarOpen.set(false)"
+      class="sidebar">
       <div class="sidebar-header">
         <span class="nav-title">MÓDULOS PRINCIPALES</span>
+        @if (isMobile()) {
+          <button mat-icon-button class="close-drawer-btn" (click)="isSidebarOpen.set(false)" aria-label="Cerrar menú">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
       </div>
 
       <mat-nav-list class="nav-list">
         @for (item of navItems; track item.route) {
           @if (isItemVisible(item)) {
-            <a mat-list-item [routerLink]="item.route" routerLinkActive="active-link" class="nav-item">
+            <a mat-list-item [routerLink]="item.route" routerLinkActive="active-link" class="nav-item" (click)="onNavItemClick()">
               <mat-icon matListItemIcon class="nav-icon">{{ item.icon }}</mat-icon>
               <span matListItemTitle class="nav-label">{{ item.label }}</span>
             </a>

@@ -151,6 +151,7 @@ export class PatientService {
     email?: string;
     address?: string;
     identification_document?: string;
+    nit?: string;
     notes?: string;
     code?: string;
   }): Promise<{ success: boolean; data?: Patient; error?: string }> {
@@ -169,6 +170,7 @@ export class PatientService {
           email: payload.email?.trim() || null,
           address: payload.address?.trim() || null,
           identification_document: payload.identification_document?.trim() || null,
+          ...(payload.nit?.trim() ? { nit: payload.nit.trim() } : {}),
           notes: payload.notes?.trim() || null,
           is_active: true
         })
@@ -204,6 +206,7 @@ export class PatientService {
       if (payload.email !== undefined) updateData.email = payload.email?.trim() || null;
       if (payload.address !== undefined) updateData.address = payload.address?.trim() || null;
       if (payload.identification_document !== undefined) updateData.identification_document = payload.identification_document?.trim() || null;
+      if (payload.nit?.trim()) updateData.nit = payload.nit.trim();
       if (payload.notes !== undefined) updateData.notes = payload.notes?.trim() || null;
 
       const { data, error } = await this.supabase.client
@@ -310,10 +313,11 @@ export class PatientService {
         .from('payments')
         .select(`
           *,
-          order:orders(order_number),
+          order:orders!inner(order_number, deleted_at),
           receiver:user_profiles(full_name)
         `)
         .eq('patient_id', patientId)
+        .is('order.deleted_at', null)
         .order('payment_date', { ascending: false });
 
       if (error) {

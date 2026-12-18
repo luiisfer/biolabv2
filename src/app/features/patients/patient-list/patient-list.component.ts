@@ -99,7 +99,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
             </button>
           </div>
         } @else {
-          <div class="biolab-table-container">
+          <div class="biolab-table-container desktop-only-table">
             <table mat-table [dataSource]="patients()">
               <!-- Código -->
               <ng-container matColumnDef="code">
@@ -209,15 +209,70 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
               <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
               <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
             </table>
-
-            <mat-paginator 
-              [length]="totalCount()" 
-              [pageSize]="pageSize" 
-              [pageSizeOptions]="[10, 20, 50]" 
-              (page)="onPageChange($event)"
-              showFirstLastButtons>
-            </mat-paginator>
           </div>
+
+          <!-- Vista de Tarjetas Operativas para Móviles -->
+          <div class="mobile-cards-list">
+            @for (p of patients(); track p.id) {
+              <div class="mobile-data-card">
+                <div class="m-card-header">
+                  <span class="patient-code">{{ p.code }}</span>
+                  <div class="m-card-badges">
+                    <span class="gender-pill" [ngClass]="p.gender === 'M' ? 'male' : 'female'">
+                      <mat-icon>{{ p.gender === 'M' ? 'male' : 'female' }}</mat-icon>
+                      {{ p.gender === 'M' ? 'Masc' : 'Fem' }}
+                    </span>
+                    <span class="status-badge" [ngClass]="p.is_active ? 'status-validado' : 'status-borrador'">
+                      {{ p.is_active ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="m-card-body">
+                  <a [routerLink]="['/patients', p.id]" class="m-card-title">
+                    {{ p.last_names }}, {{ p.first_names }}
+                  </a>
+                  <span class="m-card-subtitle">
+                    {{ p.age }} años
+                    @if (p.identification_document) {
+                      • DPI: {{ p.identification_document }}
+                    }
+                  </span>
+                </div>
+
+                <div class="m-card-grid">
+                  <div class="m-field">
+                    <span class="m-label">Teléfono</span>
+                    <span class="m-val">{{ p.phone || 'Sin registrar' }}</span>
+                  </div>
+                  <div class="m-field">
+                    <span class="m-label">Correo</span>
+                    <span class="m-val">{{ p.email || 'Sin registrar' }}</span>
+                  </div>
+                </div>
+
+                <div class="m-card-actions">
+                  <a mat-stroked-button color="primary" class="btn-m-grow" [routerLink]="['/patients', p.id]">
+                    <mat-icon>visibility</mat-icon> Historial
+                  </a>
+                  <a mat-flat-button color="primary" class="btn-m-grow" [routerLink]="['/orders/new']" [queryParams]="{ patientId: p.id }">
+                    <mat-icon>add_shopping_cart</mat-icon> Nueva Orden
+                  </a>
+                  <button mat-icon-button (click)="openEditDialog(p)" aria-label="Editar">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          <mat-paginator 
+            [length]="totalCount()" 
+            [pageSize]="pageSize" 
+            [pageSizeOptions]="[10, 20, 50]" 
+            (page)="onPageChange($event)"
+            showFirstLastButtons>
+          </mat-paginator>
         }
       </div>
     </div>
@@ -249,8 +304,14 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       .add-button {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 0.5rem;
         background-color: #0284c7 !important;
+
+        @media (max-width: 540px) {
+          width: 100%;
+          height: 44px;
+        }
       }
     }
 
@@ -260,12 +321,20 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       .filters-container {
         display: flex;
         align-items: center;
-        gap: 1.5rem;
+        gap: 1.25rem;
         flex-wrap: wrap;
 
         .search-field {
-          flex: 1;
-          min-width: 280px;
+          flex: 1 1 240px;
+          min-width: 0;
+        }
+
+        @media (max-width: 600px) {
+          gap: 0.75rem;
+          .search-field {
+            flex: 1 1 100%;
+            width: 100%;
+          }
         }
 
         .toggle-container {

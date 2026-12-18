@@ -586,6 +586,10 @@ export interface FormStudyParam {
 
     .tab-body-container {
       padding: 1.25rem 1.5rem;
+
+      @media (max-width: 640px) {
+        padding: 0.85rem;
+      }
     }
 
     .tab-icon {
@@ -615,6 +619,11 @@ export interface FormStudyParam {
       display: flex;
       gap: 1rem;
       .col-6 { flex: 1; }
+
+      @media (max-width: 640px) {
+        flex-direction: column;
+        gap: 0.25rem;
+      }
     }
 
     .full-width { width: 100%; }
@@ -624,9 +633,17 @@ export interface FormStudyParam {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
       padding-top: 1rem;
       margin-top: 1rem;
       border-top: 1px dashed #cbd5e1;
+
+      @media (max-width: 540px) {
+        button {
+          width: 100%;
+        }
+      }
 
       .step-hint {
         font-size: 0.8rem;
@@ -674,6 +691,7 @@ export interface FormStudyParam {
         display: flex;
         gap: 0.75rem;
         align-items: flex-start;
+        flex-wrap: wrap;
         margin-bottom: 0.85rem;
 
         .field-item {
@@ -684,6 +702,13 @@ export interface FormStudyParam {
           &.grow { flex: 2 1 200px; }
           &.small { width: 90px; }
           &.action-btn-item { width: 40px; }
+
+          @media (max-width: 640px) {
+            flex: 1 1 100%;
+            width: 100%;
+            &.small { flex: 1 1 100px; width: auto; }
+            &.action-btn-item { flex: 0 0 40px; width: 40px; }
+          }
 
           .field-label {
             font-size: 0.75rem;

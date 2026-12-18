@@ -116,7 +116,9 @@ export interface ExpenseFormDialogData {
       min-width: 480px;
 
       @media (max-width: 600px) {
-        min-width: 100%;
+        min-width: 0;
+        width: 100%;
+        padding: 1rem;
       }
     }
 
@@ -148,6 +150,11 @@ export interface ExpenseFormDialogData {
       .fields-row {
         display: flex;
         gap: 0.75rem;
+
+        @media (max-width: 540px) {
+          flex-direction: column;
+          gap: 0.5rem;
+        }
       }
 
       .full-width { width: 100%; }

@@ -95,10 +95,10 @@ import { AuthService } from '../../../core/auth/auth.service';
               <mat-progress-spinner diameter="20" mode="indeterminate" class="spinner"></mat-progress-spinner>
               <span>Autenticando...</span>
             } @else {
-              <ng-container>
+              <span class="btn-content">
                 <mat-icon>login</mat-icon>
                 <span>Iniciar Sesión</span>
-              </ng-container>
+              </span>
             }
           </button>
         </form>
@@ -122,6 +122,10 @@ import { AuthService } from '../../../core/auth/auth.service';
       background: #ffffff;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
       border: 1px solid var(--biolab-border);
+
+      @media (max-width: 480px) {
+        padding: 1.5rem 1.25rem;
+      }
     }
     .login-header {
       text-align: center;
@@ -196,11 +200,23 @@ import { AuthService } from '../../../core/auth/auth.service';
         font-size: 0.95rem;
         font-weight: 600;
         margin-top: 0.5rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
         background-color: #0284c7 !important;
+
+        .btn-content {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          line-height: 1;
+
+          mat-icon {
+            font-size: 20px;
+            width: 20px;
+            height: 20px;
+            line-height: 20px;
+            margin: 0;
+          }
+        }
       }
     }
 

@@ -12,9 +12,11 @@ import { OrderListComponent } from './features/orders/order-list/order-list.comp
 import { OrderCreateComponent } from './features/orders/order-create/order-create.component';
 import { OrderDetailComponent } from './features/orders/order-detail/order-detail.component';
 import { PaymentListComponent } from './features/payments/payment-list/payment-list.component';
+import { ReceivableListComponent } from './features/receivables/receivable-list/receivable-list.component';
 import { ExpenseListComponent } from './features/expenses/expense-list/expense-list.component';
 import { ResultListComponent } from './features/results/result-list/result-list.component';
 import { ReportDashboardComponent } from './features/reports/report-dashboard/report-dashboard.component';
+import { QuotationBuilderComponent } from './features/quotations/quotation-builder/quotation-builder.component';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
@@ -87,6 +89,13 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
       },
+      // Módulo de Cotizaciones por WhatsApp
+      {
+        path: 'quotations',
+        component: QuotationBuilderComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA', 'TECNICO'] }
+      },
       // Módulo de Usuarios (Personal Clínico)
       {
         path: 'users',
@@ -94,7 +103,14 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: { roles: ['ADMIN'] }
       },
-      // Módulo de Pagos y Cuentas por Cobrar
+      // Módulo de Cuentas y Saldos por Cobrar
+      {
+        path: 'receivables',
+        component: ReceivableListComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'RECEPCIONISTA'] }
+      },
+      // Módulo de Pagos y Arqueo de Caja
       {
         path: 'payments',
         component: PaymentListComponent,

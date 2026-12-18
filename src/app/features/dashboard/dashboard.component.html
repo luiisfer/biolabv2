@@ -84,18 +84,18 @@
     </div>
 
     <!-- KPI 4: Cuentas por Cobrar -->
-    <div class="kpi-card purple-accent">
+    <a class="kpi-card purple-accent" routerLink="/receivables" style="text-decoration: none; cursor: pointer;">
       <div class="kpi-icon-wrap bg-purple-soft">
-        <mat-icon>account_balance_wallet</mat-icon>
+        <mat-icon>request_quote</mat-icon>
       </div>
       <div class="kpi-details">
-        <span class="kpi-label">Saldo por Cobrar</span>
+        <span class="kpi-label">Cuentas por Cobrar</span>
         <div class="kpi-number text-purple">
           Q{{ kpis().totalReceivable | number:'1.2-2' }}
         </div>
-        <span class="kpi-subtext">{{ kpis().pendingOrdersCount }} órdenes con saldo pendiente</span>
+        <span class="kpi-subtext">{{ kpis().pendingOrdersCount }} cuentas con saldo pendiente</span>
       </div>
-    </div>
+    </a>
   </div>
 
   <!-- 2. Barra de Rendimiento Mensual Consolidado -->
@@ -268,10 +268,10 @@
 
       <div class="quick-grid">
         <a routerLink="/orders/new" class="quick-tile tile-blue">
-          <mat-icon>add_circle</mat-icon>
+          <mat-icon>assignment_add</mat-icon>
           <div class="tile-text">
-            <strong>Nueva Orden</strong>
-            <span>Ingreso de paciente</span>
+            <strong>Nueva Orden Clínica</strong>
+            <span>Programar estudios</span>
           </div>
         </a>
 
@@ -283,37 +283,37 @@
           </div>
         </a>
 
-        <a routerLink="/payments" class="quick-tile tile-amber">
-          <mat-icon>point_of_sale</mat-icon>
+        <a routerLink="/receivables" class="quick-tile tile-amber">
+          <mat-icon>request_quote</mat-icon>
           <div class="tile-text">
-            <strong>Arqueo y Cobros</strong>
-            <span>Gestión de caja</span>
+            <strong>Cuentas por Cobrar</strong>
+            <span>Saldos y cobros</span>
           </div>
         </a>
 
-        <a routerLink="/reports" class="quick-tile tile-purple">
-          <mat-icon>analytics</mat-icon>
+        <a routerLink="/payments" class="quick-tile tile-purple">
+          <mat-icon>point_of_sale</mat-icon>
           <div class="tile-text">
-            <strong>Reportes & Auditoría</strong>
-            <span>Balances y bitácora</span>
+            <strong>Arqueo de Caja</strong>
+            <span>Historial de pagos</span>
           </div>
         </a>
       </div>
     </div>
   </div>
 
-  <!-- 5. Órdenes Recientes -->
+  <!-- 5. Órdenes Clínicas Recientes (Trabajo de Laboratorio) -->
   <div class="recent-orders-card medical-card">
     <div class="card-title-group">
       <div class="title-left">
-        <mat-icon class="icon-primary">history</mat-icon>
+        <mat-icon class="icon-primary">assignment</mat-icon>
         <div>
-          <h3>Últimas Órdenes Ingresadas</h3>
-          <p>Actividad reciente en recepción y caja</p>
+          <h3>Últimas Órdenes Clínicas Ingresadas</h3>
+          <p>Seguimiento de estudios programados para trabajo en laboratorio</p>
         </div>
       </div>
       <a mat-button color="primary" routerLink="/orders">
-        Ver Todas las Órdenes <mat-icon>arrow_forward</mat-icon>
+        Ver Órdenes Clínicas <mat-icon>arrow_forward</mat-icon>
       </a>
     </div>
 
@@ -324,18 +324,15 @@
             <th>No. Orden</th>
             <th>Paciente</th>
             <th>Fecha / Hora</th>
-            <th class="text-right">Total</th>
-            <th class="text-right">Saldo</th>
             <th class="text-center">Estado Clínico</th>
-            <th class="text-center">Estado Pago</th>
             <th class="text-center">Acción</th>
           </tr>
         </thead>
         <tbody>
           @if (recentOrders().length === 0) {
             <tr>
-              <td colspan="8" class="text-center py-4 text-muted">
-                No hay órdenes registradas recientemente.
+              <td colspan="5" class="text-center py-4 text-muted">
+                No hay órdenes clínicas registradas recientemente.
               </td>
             </tr>
           } @else {
@@ -351,24 +348,13 @@
                   </div>
                 </td>
                 <td>{{ formatDateTime(order.created_at) }}</td>
-                <td class="text-right font-medium">Q{{ order.total | number:'1.2-2' }}</td>
-                <td class="text-right">
-                  <span [class.text-rose]="order.balance_due > 0" [class.text-emerald]="order.balance_due === 0">
-                    Q{{ order.balance_due | number:'1.2-2' }}
+                <td class="text-center">
+                  <span class="status-badge" [ngClass]="getStatusClass(order.test_status || order.status)">
+                    {{ order.test_status || order.status }}
                   </span>
                 </td>
                 <td class="text-center">
-                  <span class="status-badge" [ngClass]="getStatusClass(order.status)">
-                    {{ order.status }}
-                  </span>
-                </td>
-                <td class="text-center">
-                  <span class="payment-badge" [ngClass]="getPaymentStatusClass(order.payment_status)">
-                    {{ order.payment_status }}
-                  </span>
-                </td>
-                <td class="text-center">
-                  <a mat-icon-button [routerLink]="['/orders', order.id]" matTooltip="Ver detalle de orden">
+                  <a mat-icon-button [routerLink]="['/orders', order.id]" matTooltip="Ver ficha clínica">
                     <mat-icon>visibility</mat-icon>
                   </a>
                 </td>

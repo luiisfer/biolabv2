@@ -587,334 +587,400 @@ export class PdfService {
     const doc = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
-      format: 'letter'
+      format: 'a4'
     });
 
-    const settings = labSettings || (await this.getLabSettings()) || {
-      lab_name: 'Laboratorio Clínico BioLab',
-      lab_slogan: 'Precisión y Confianza en Diagnóstico Clínico',
-      tax_id: '12345678-9',
-      address: 'Ciudad de Guatemala, Guatemala',
-      phone: '+502 2345-6789',
-      email: 'contacto@biolabclinico.com',
-      website: 'https://biolabclinico.com',
-      currency_symbol: 'Q',
-      result_footer_text: 'Los valores de referencia son de carácter orientativo. Todo resultado debe ser correlacionado clínicamente por el médico tratante.',
-      order_prefix: 'ORD-',
-      patient_prefix: 'PAC-',
-      study_prefix: 'EST-',
-      profile_prefix: 'PERF-'
+    const pageWidth = doc.internal.pageSize.getWidth();   // 210 mm
+    const pageHeight = doc.internal.pageSize.getHeight(); // 297 mm
+    const centerX = pageWidth / 2;
+
+    // Cargar logo superior, marca de agua de fondo y firma de la Licda.
+    let logoDataUrl: string | null = null;
+    let watermarkDataUrl: string | null = null;
+    let signatureDataUrl: string | null = null;
+    try {
+      [logoDataUrl, watermarkDataUrl, signatureDataUrl] = await Promise.all([
+        this.loadImageAsDataUrl('/biosalud-logo.png'),
+        this.loadImageAsDataUrl('/biosalud-watermark.png'),
+        this.loadImageAsDataUrl('/biosalud-firma.png')
+      ]);
+    } catch {
+      // Continuar si alguna imagen no está disponible
+    }
+
+    const drawWatermark = () => {
+      if (!watermarkDataUrl) return;
+      const wmWidth = 96;
+      const wmHeight = 130; // Proporción exacta 406x550
+      const wmX = (pageWidth - wmWidth) / 2;
+      const wmY = 73;
+      doc.addImage(watermarkDataUrl, 'PNG', wmX, wmY, wmWidth, wmHeight);
     };
 
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 14;
+    // Dibujar fondo (marca de agua) primero para que quede detrás de todo
+    drawWatermark();
 
     // =========================================================================
-    // 1. ENCABEZADO INSTITUCIONAL
+    // 1. ENCABEZADO INSTITUCIONAL (PLANTILLA BIOSALUD HUEHUETENANGO)
     // =========================================================================
-    doc.setFillColor(2, 132, 199);
-    doc.rect(0, 0, pageWidth, 6, 'F');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.setTextColor(15, 23, 42);
-    doc.text(settings.lab_name, margin, 18);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    if (settings.lab_slogan) {
-      doc.text(settings.lab_slogan, margin, 23);
+    if (logoDataUrl) {
+      doc.addImage(logoDataUrl, 'PNG', 11, 4.5, 21.5, 29.1);
     }
-    doc.text(`NIT: ${settings.tax_id || 'C/F'}  |  Tel: ${settings.phone || ''}  |  Email: ${settings.email || ''}`, margin, 27.5);
-    doc.text(`Dirección: ${settings.address || ''}`, margin, 32);
-
-    // Caja de Título de Informe y Orden
-    const headerBoxWidth = 62;
-    doc.setDrawColor(2, 132, 199);
-    doc.setLineWidth(0.5);
-    doc.setFillColor(240, 249, 255);
-    doc.roundedRect(pageWidth - margin - headerBoxWidth, 12, headerBoxWidth, 23, 2, 2, 'FD');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(2, 132, 199);
-    doc.text('INFORME DE RESULTADOS', pageWidth - margin - (headerBoxWidth / 2), 17, { align: 'center' });
-
-    doc.setFontSize(11);
-    doc.setTextColor(15, 23, 42);
-    doc.text(order.order_number, pageWidth - margin - (headerBoxWidth / 2), 23.5, { align: 'center' });
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(100, 116, 139);
-    const issueDate = new Date().toLocaleString('es-GT');
-    doc.text(`Emisión: ${issueDate}`, pageWidth - margin - (headerBoxWidth / 2), 29.5, { align: 'center' });
+    doc.setFontSize(14.2);
+    doc.setTextColor(25, 25, 25);
+    doc.text('LABORATORIO CLÍNICO BIOSALUD HUEHUETENANGO', centerX, 10, { align: 'center' });
 
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-    doc.line(margin, 36.5, pageWidth - margin, 36.5);
+    doc.setFontSize(7.5);
+    doc.setTextColor(35, 35, 35);
+    doc.text('Manzana G, Casa 24 Residenciales Valle del Quetzal Km. 28 zona 0,', centerX, 14.5, { align: 'center' });
+    doc.text('San Juan Sacatepéquez, Guatemala', centerX, 18.2, { align: 'center' });
+
+    doc.setFontSize(8.5);
+    doc.setTextColor(25, 25, 25);
+    doc.text('TEL: 4240-7376', centerX, 22.2, { align: 'center' });
+    doc.text('e-mail: biosalud.lcb@gmail.com', centerX, 25.8, { align: 'center' });
+    doc.text('Licda. Yénnifer Soto', centerX, 29.4, { align: 'center' });
+    doc.text('Química Bióloga, Colegiado No. 6,808', centerX, 33.0, { align: 'center' });
 
     // =========================================================================
-    // 2. FICHA RESUMEN DEL PACIENTE
+    // 2. RECUADRO DE DATOS DEL PACIENTE (BORDE NEGRO REDONDEADO)
     // =========================================================================
-    doc.setFillColor(248, 250, 252);
-    doc.roundedRect(margin, 39, pageWidth - (margin * 2), 24, 2, 2, 'F');
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(margin, 39, pageWidth - (margin * 2), 24, 2, 2, 'D');
+    const boxX = 17.5;
+    const boxY = 43.5;
+    const boxW = pageWidth - boxX * 2; // 175 mm
+    const boxH = 22.5;
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.32);
+    doc.roundedRect(boxX, boxY, boxW, boxH, 3.8, 3.8, 'S');
 
     const patient = order.patient;
-    const pFullName = patient ? `${patient.last_names}, ${patient.first_names}` : 'No especificado';
-    const pCode = patient?.code || 'N/A';
-    const pAge = patient?.age ? `${patient.age} años` : (patient?.birth_date ? `${patient.birth_date}` : 'N/A');
+    const pFullName = patient ? `${patient.first_names} ${patient.last_names}` : 'No especificado';
+    const pAge = patient?.age ? `${patient.age} años` : (patient?.birth_date ? `${this.calcAge(patient.birth_date)} años` : 'N/A');
     const pGender = patient?.gender === 'M' ? 'Masculino' : (patient?.gender === 'F' ? 'Femenino' : 'N/A');
-    const pDoc = patient?.identification_document || 'Sin DPI';
+    const pDoc = patient?.identification_document || '-';
+    const intakeDate = order.created_at
+      ? new Date(order.created_at).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : new Date().toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const doctorName = (order as any).doctor_name || '-';
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(71, 85, 105);
+    const drawLabelValue = (label: string, value: string, x: number, y: number) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(0, 0, 0);
+      doc.text(label, x, y);
+      const labelW = doc.getTextWidth(label);
+      doc.setFont('helvetica', 'normal');
+      doc.text(value, x + labelW, y);
+    };
 
-    // Fila 1
-    doc.text('Paciente:', margin + 4, 45);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(15, 23, 42);
-    doc.text(pFullName, margin + 20, 45);
+    const colLeftX = boxX + 5.5;
+    const colRightX = boxX + 103;
 
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text('Código:', margin + 115, 45);
-    doc.setFont('helvetica', 'bold');
-    doc.text(pCode, margin + 128, 45);
+    // Columna Izquierda
+    drawLabelValue('NOMBRE: ', pFullName, colLeftX, boxY + 6.2);
+    drawLabelValue('ORDEN: ', order.order_number || '-', colLeftX, boxY + 11.2);
+    drawLabelValue('FECHA: ', intakeDate, colLeftX, boxY + 16.2);
 
-    doc.setFont('helvetica', 'normal');
-    doc.text('Edad:', margin + 155, 45);
-    doc.setFont('helvetica', 'bold');
-    doc.text(pAge, margin + 165, 45);
-
-    // Fila 2
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text('Sexo:', margin + 4, 52);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(15, 23, 42);
-    doc.text(pGender, margin + 20, 52);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text('DPI/Doc:', margin + 65, 52);
-    doc.setFont('helvetica', 'bold');
-    doc.text(pDoc, margin + 80, 52);
-
-    doc.setFont('helvetica', 'normal');
-    doc.text('Fecha Toma:', margin + 115, 52);
-    doc.setFont('helvetica', 'bold');
-    const intakeDate = order.created_at ? new Date(order.created_at).toLocaleDateString('es-GT') : issueDate;
-    doc.text(intakeDate, margin + 135, 52);
-
-    // Fila 3
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text('Médico / Clínica:', margin + 4, 58.5);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(15, 23, 42);
-    doc.text('Particular / Consulta Externa', margin + 28, 58.5);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text('Estado Orden:', margin + 115, 58.5);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(order.test_status === 'VALIDADO' ? 4 : 2, order.test_status === 'VALIDADO' ? 120 : 132, order.test_status === 'VALIDADO' ? 87 : 199);
-    doc.text(order.test_status, margin + 138, 58.5);
+    // Columna Derecha
+    drawLabelValue('DPI.: ', pDoc, colRightX, boxY + 6.2);
+    drawLabelValue('EDAD: ', pAge, colRightX, boxY + 11.2);
+    drawLabelValue('GENERO: ', pGender, colRightX, boxY + 16.2);
+    drawLabelValue('MÉDICO: ', doctorName, colRightX, boxY + 20.6);
 
     // =========================================================================
-    // 3. RESULTADOS POR ESTUDIO CLÍNICO
+    // 3. RESULTADOS POR ESTUDIO CLÍNICO (TABLAS TRANSPARENTES SOBRE FONDO)
     // =========================================================================
-    let currentY = 67;
+    const tableMargin = 18;
+    const tableWidth = pageWidth - tableMargin * 2; // 174 mm
+    const col0W = 48;
+    const col1W = 44;
+    const col2W = 48;
+    const col3W = tableWidth - col0W - col1W - col2W; // 34 mm
+
+    let currentY = 75;
+
+    // Título de sección general centrado (ej. UROLOGÍA / QUÍMICA SANGUÍNEA)
+    const firstCategory = testsWithResults[0]?.study?.category?.name || 'RESULTADOS DE LABORATORIO';
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(0, 0, 0);
+    doc.text(firstCategory.toUpperCase(), centerX, currentY, { align: 'center' });
+    currentY += 2.5;
+
+    // Cabecera principal usando body (no head vacío) para que columnStyles se aplique con exactitud milimétrica
+    autoTable(doc, {
+      startY: currentY,
+      tableWidth: tableWidth,
+      margin: { left: tableMargin, right: tableMargin },
+      body: [['ESTUDIO', 'RESULTADO', 'REFERENCIA', 'UNIDAD']],
+      theme: 'plain',
+      styles: {
+        fillColor: false as any,
+        textColor: [0, 0, 0],
+        fontSize: 8.8,
+        fontStyle: 'bold',
+        halign: 'center',
+        valign: 'middle',
+        lineColor: [0, 0, 0],
+        lineWidth: 0.32,
+        cellPadding: 1.5
+      },
+      columnStyles: {
+        0: { cellWidth: col0W, halign: 'center' },
+        1: { cellWidth: col1W, halign: 'center' },
+        2: { cellWidth: col2W, halign: 'center' },
+        3: { cellWidth: col3W, halign: 'center' }
+      }
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 4;
+
+    const formatBound = (val: any, forceDecimal: boolean): string => {
+      const n = Number(val);
+      if (isNaN(n)) return String(val);
+      if (Number.isInteger(n)) {
+        return forceDecimal ? n.toFixed(1) : String(n);
+      }
+      // Conservar hasta 3 decimales significativos (ej. 1.010 o 3.4)
+      const str3 = n.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+      if (!str3.includes('.')) return forceDecimal ? n.toFixed(1) : str3;
+      return str3;
+    };
+
+    const formatReferenceRange = (rr: any, param: any): string => {
+      if (rr) {
+        const hasMin = rr.min_value !== null && rr.min_value !== undefined && rr.min_value !== '';
+        const hasMax = rr.max_value !== null && rr.max_value !== undefined && rr.max_value !== '';
+
+        if (hasMin && hasMax) {
+          const minNum = Number(rr.min_value);
+          const maxNum = Number(rr.max_value);
+          const hasDecimal = !Number.isInteger(minNum) || !Number.isInteger(maxNum);
+          return `${formatBound(minNum, hasDecimal)} – ${formatBound(maxNum, hasDecimal)}`;
+        }
+        if (hasMin) {
+          return `≥ ${formatBound(rr.min_value, false)}`;
+        }
+        if (hasMax) {
+          return `≤ ${formatBound(rr.max_value, false)}`;
+        }
+        if (rr.expected_text) {
+          return String(rr.expected_text).toUpperCase();
+        }
+        const hasCritLow = rr.critical_low !== null && rr.critical_low !== undefined && rr.critical_low !== '';
+        const hasCritHigh = rr.critical_high !== null && rr.critical_high !== undefined && rr.critical_high !== '';
+        if (hasCritLow && hasCritHigh) {
+          const cLow = Number(rr.critical_low);
+          const cHigh = Number(rr.critical_high);
+          const hasDecimal = !Number.isInteger(cLow) || !Number.isInteger(cHigh);
+          return `${formatBound(cLow, hasDecimal)} – ${formatBound(cHigh, hasDecimal)}`;
+        }
+        if (hasCritHigh) {
+          return `< ${formatBound(rr.critical_high, false)}`;
+        }
+        if (hasCritLow) {
+          return `> ${formatBound(rr.critical_low, false)}`;
+        }
+      }
+
+      if (param?.data_type === 'POSITIVE_NEGATIVE') return 'NEGATIVO';
+      if (param?.data_type === 'REACTIVE_NON_REACTIVE') return 'NO REACTIVO';
+      return '';
+    };
+
+    const collectedNotes: string[] = [];
+    if (order.notes) {
+      collectedNotes.push(order.notes);
+    }
 
     for (const test of testsWithResults) {
       const studyName = test.study?.name || 'Estudio Clínico';
-      const sampleType = test.study?.sample_type || 'Muestra biológica';
       const latestResult = test.results?.find((r: any) => r.is_latest) || test.results?.[0];
       const resultValues = latestResult?.values || [];
 
-      // Verificar si cabe en la página actual
-      if (currentY > pageHeight - 65) {
-        doc.addPage();
-        currentY = 20;
+      if (
+        latestResult?.technician_notes &&
+        latestResult.technician_notes !== 'Resultado capturado durante recepción/generación de orden'
+      ) {
+        collectedNotes.push(`${studyName}: ${latestResult.technician_notes}`);
+      }
+      if (latestResult?.validation_notes) {
+        collectedNotes.push(`Validación (${studyName}): ${latestResult.validation_notes}`);
       }
 
-      // Franja de título del estudio
-      doc.setFillColor(240, 249, 255);
-      doc.setDrawColor(186, 230, 253);
-      doc.roundedRect(margin, currentY, pageWidth - (margin * 2), 8, 1.5, 1.5, 'FD');
+      if (currentY > pageHeight - 80) {
+        doc.addPage();
+        drawWatermark();
+        currentY = 18;
+      }
 
+      // Título del estudio en negrita sobre su cuadrícula
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.setTextColor(2, 132, 199);
-      doc.text(studyName.toUpperCase(), margin + 3, currentY + 5.5);
+      doc.setFontSize(8);
+      doc.setTextColor(0, 0, 0);
+      doc.text(studyName.toUpperCase(), tableMargin + 0.5, currentY + 2.5);
+      currentY += 4;
 
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(`Muestra: ${sampleType}`, pageWidth - margin - 3, currentY + 5.5, { align: 'right' });
+      let tableData = resultValues.map((rv: any) => {
+        const paramName = (rv.parameter?.name || 'Parámetro').toUpperCase();
+        const unit = rv.parameter?.unit || rv.reference_range?.unit || '';
 
-      currentY += 10;
-
-      // Filas para la tabla
-      const tableData = resultValues.map((rv: any) => {
-        const paramName = rv.parameter?.name || 'Parámetro';
-        const unit = rv.parameter?.unit || rv.reference_range?.unit || '--';
-
-        // Determinar resultado obtenido
         let resultStr = '--';
         if (rv.numeric_value !== null && rv.numeric_value !== undefined) {
-          resultStr = Number(rv.numeric_value).toFixed(2);
+          resultStr = String(rv.numeric_value);
         } else if (rv.qualitative_value) {
-          resultStr = rv.qualitative_value;
+          resultStr = String(rv.qualitative_value).toUpperCase();
         } else if (rv.text_value) {
-          resultStr = rv.text_value;
+          resultStr = String(rv.text_value).toUpperCase();
         }
 
-        // Determinar rango de referencia formateado
-        let refRangeStr = 'No aplica';
-        if (rv.reference_range) {
-          const rr = rv.reference_range;
-          if (rr.min_value !== null && rr.min_value !== undefined && rr.max_value !== null && rr.max_value !== undefined) {
-            refRangeStr = `${Number(rr.min_value).toFixed(2)} - ${Number(rr.max_value).toFixed(2)}`;
-          } else if (rr.expected_text) {
-            refRangeStr = rr.expected_text;
-          }
-        }
+        const refRangeStr = formatReferenceRange(rv.reference_range, rv.parameter);
 
-        // Indicador
-        let indicatorTag = 'NORMAL';
-        if (rv.indicator === 'CRITICO') indicatorTag = 'CRÍTICO *';
-        else if (rv.indicator === 'ALTO') indicatorTag = 'ALTO (H)';
-        else if (rv.indicator === 'BAJO') indicatorTag = 'BAJO (L)';
-        else if (rv.indicator === 'NO_APLICA') indicatorTag = '--';
-
-        return [paramName, resultStr, unit, refRangeStr, indicatorTag];
+        return [paramName, resultStr, refRangeStr, unit];
       });
 
-      if (tableData.length === 0) {
-        tableData.push(['Análisis en proceso de laboratorio', 'Pendiente', '--', '--', '--']);
+      if (tableData.length === 0 && Array.isArray(test.study?.parameters) && test.study.parameters.length > 0) {
+        tableData = test.study.parameters.map((sp: any) => {
+          const fallbackRr = sp.matched_range || sp.reference_ranges?.[0] || null;
+          return [
+            (sp.name || 'Parámetro').toUpperCase(),
+            '--',
+            formatReferenceRange(fallbackRr, sp),
+            sp.unit || fallbackRr?.unit || ''
+          ];
+        });
       }
+
+      if (tableData.length === 0) {
+        tableData.push(['PENDIENTE DE PROCESAMIENTO', '--', '', '']);
+      }
+
+      let lastRenderedPage = doc.getCurrentPageInfo().pageNumber;
 
       autoTable(doc, {
         startY: currentY,
-        margin: { left: margin, right: margin },
-        head: [['Parámetro / Analito', 'Resultado', 'Unidades', 'Valores de Referencia', 'Alerta']],
+        tableWidth: tableWidth,
+        margin: { left: tableMargin, right: tableMargin, top: 18, bottom: 20 },
         body: tableData,
-        theme: 'striped',
-        headStyles: {
-          fillColor: [241, 245, 249],
-          textColor: [15, 23, 42],
+        theme: 'plain',
+        styles: {
+          fillColor: false as any,
           fontSize: 7.5,
-          fontStyle: 'bold'
+          textColor: [15, 15, 15],
+          lineColor: [195, 195, 195],
+          lineWidth: 0.18,
+          cellPadding: { top: 1.15, bottom: 1.15, left: 2, right: 2 },
+          valign: 'middle'
         },
         columnStyles: {
-          0: { cellWidth: 55, fontStyle: 'bold' },
-          1: { cellWidth: 32, fontStyle: 'bold', halign: 'center' },
-          2: { cellWidth: 26, halign: 'center' },
-          3: { cellWidth: 42, halign: 'center' },
-          4: { cellWidth: 32, halign: 'center', fontStyle: 'bold' }
+          0: { cellWidth: col0W, halign: 'left' },
+          1: { cellWidth: col1W, halign: 'center' },
+          2: { cellWidth: col2W, halign: 'center' },
+          3: { cellWidth: col3W, halign: 'center' }
         },
-        bodyStyles: {
-          fontSize: 8,
-          textColor: [30, 41, 59]
-        },
-        didParseCell: (data) => {
-          // Destacar en rojo o amarillo si la celda es indicador fuera de rango
-          if (data.section === 'body' && data.column.index === 4) {
-            const val = String(data.cell.raw);
-            if (val.includes('CRÍTICO')) {
-              data.cell.styles.textColor = [220, 38, 38]; // rojo intenso
-            } else if (val.includes('ALTO') || val.includes('BAJO')) {
-              data.cell.styles.textColor = [217, 119, 6]; // ámbar
-            } else if (val === 'NORMAL') {
-              data.cell.styles.textColor = [22, 163, 74]; // verde
-            }
-          }
-          if (data.section === 'body' && data.column.index === 1) {
-            data.cell.styles.fontSize = 8.5;
+        willDrawPage: () => {
+          const currentPage = doc.getCurrentPageInfo().pageNumber;
+          if (currentPage > lastRenderedPage) {
+            lastRenderedPage = currentPage;
+            drawWatermark();
           }
         }
       });
 
-      currentY = (doc as any).lastAutoTable.finalY + 3;
-
-      // Notas técnicas u observaciones si existen
-      if (latestResult?.technician_notes || latestResult?.validation_notes) {
-        const notes = [
-          latestResult.technician_notes ? `Obs: ${latestResult.technician_notes}` : '',
-          latestResult.validation_notes ? `Validación: ${latestResult.validation_notes}` : ''
-        ].filter(Boolean).join(' | ');
-
-        doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7);
-        doc.setTextColor(100, 116, 139);
-        doc.text(notes, margin + 2, currentY + 2);
-        currentY += 6;
-      }
-
-      currentY += 4;
+      currentY = (doc as any).lastAutoTable.finalY + 3.5;
     }
 
     // =========================================================================
-    // 4. FIRMA FACULTATIVA Y VALIDACIÓN
+    // 4. SECCIÓN OBSERVACIONES, RECUADRO INFERIOR DE FIRMA Y PIE DE PÁGINA
     // =========================================================================
-    if (currentY > pageHeight - 50) {
+    const sepLineY = pageHeight - 65; // 232 mm en A4
+
+    if (currentY + 12 > sepLineY - 2) {
       doc.addPage();
+      drawWatermark();
       currentY = 20;
     }
 
-    const valBoxY = pageHeight - 48;
+    const obsLabelY = currentY + 2;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(0, 0, 0);
+    doc.text('OBSERVACIONES', 16.5, obsLabelY);
 
-    // Código QR de autenticación
-    try {
-      const qrDataUrl = await QRCode.toDataURL(
-        `BioLab|Informe:${order.order_number}|Paciente:${pFullName}|Validador:${validatorUser?.full_name || 'Quimico Biologo'}|Fecha:${issueDate}`,
-        { width: 85, margin: 1 }
-      );
-      doc.addImage(qrDataUrl, 'PNG', margin, valBoxY - 2, 26, 26);
-    } catch {
-      // Ignorar QR si falla
+    if (collectedNotes.length > 0) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(35, 35, 35);
+      const splitObs = doc.splitTextToSize(collectedNotes.join(' | '), pageWidth - 33);
+      doc.text(splitObs.slice(0, 2), 16.5, obsLabelY + 4.5);
     }
 
-    // Datos del validador / facultativo
-    const signBoxX = pageWidth - margin - 75;
-    doc.setDrawColor(148, 163, 184);
-    doc.line(signXBox(signBoxX), valBoxY + 14, signBoxX + 70, valBoxY + 14);
+    // Línea divisoria horizontal inferior
+    const footerMargin = 14.5;
+    doc.setDrawColor(60, 60, 60);
+    doc.setLineWidth(0.25);
+    doc.line(footerMargin, sepLineY, pageWidth - footerMargin, sepLineY);
 
+    // Recuadro inferior redondeado con borde negro (espacio de firma / sello)
+    const sigBoxY = pageHeight - 54.5; // 242.5 mm
+    const sigBoxH = 18;
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(footerMargin, sigBoxY, pageWidth - footerMargin * 2, sigBoxH, 3.5, 3.5, 'S');
+
+    if (signatureDataUrl) {
+      const sigH = 16;
+      const sigW = 62.2; // Proporción exacta 342x88
+      const sigX = centerX - sigW / 2;
+      const sigY = sigBoxY + (sigBoxH - sigH) / 2;
+      doc.addImage(signatureDataUrl, 'PNG', sigX, sigY, sigW, sigH);
+    }
+
+    // Leyenda de control de calidad justo debajo del recuadro
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.4);
+    doc.setTextColor(25, 25, 25);
+    doc.text(
+      'Nuestro proceso analítico completo se somete a rigurosos controles de calidad, utilizando herramientas estadísticas avanzadas para laboratorios clínicos. Esto garantiza la precisión y',
+      footerMargin + 2.5,
+      sigBoxY + sigBoxH + 2.5
+    );
+    doc.text(
+      'confiabilidad de todos nuestros resultados.',
+      footerMargin + 4.5,
+      sigBoxY + sigBoxH + 5.2
+    );
+
+    // Leyenda final centrada en negrita
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(15, 23, 42);
-    const validatorName = validatorUser?.full_name || 'Lic. Química Bióloga / Director Técnico';
-    doc.text(validatorName, signBoxX + 35, valBoxY + 18, { align: 'center' });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(100, 116, 139);
-    const colegiado = validatorUser?.license_number ? `Colegiado Activo No. ${validatorUser.license_number}` : 'Firma y Sello de Validación Clínica';
-    doc.text(colegiado, signBoxX + 35, valBoxY + 22, { align: 'center' });
-    doc.text('Departamento de Diagnóstico Clínico', signBoxX + 35, valBoxY + 25.5, { align: 'center' });
-
-    // Pie de página institucional
-    const footerY = pageHeight - 10;
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-    doc.line(margin, footerY - 2, pageWidth - margin, footerY - 2);
-
-    doc.setFontSize(6.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(148, 163, 184);
-    doc.text(settings.result_footer_text || '', margin, footerY + 2);
-    doc.text(`BioLab Clínico  |  Página 1 de 1`, pageWidth - margin, footerY + 2, { align: 'right' });
-
-    function signXBox(x: number) { return x; }
+    doc.setFontSize(7.3);
+    doc.setTextColor(15, 15, 15);
+    doc.text(
+      'El original de este documento se encuentra en los archivos de Laboratorio BioSalud Huehuetenango. El uso de este documento es',
+      centerX,
+      pageHeight - 23.5,
+      { align: 'center' }
+    );
+    doc.text(
+      'responsabilidad exclusiva del cliente.',
+      centerX,
+      pageHeight - 20.2,
+      { align: 'center' }
+    );
 
     return doc;
+  }
+
+  private calcAge(birthDate?: string): number {
+    if (!birthDate) return 0;
+    const birth = new Date(birthDate);
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+    return Math.max(0, age);
   }
 
   /**
@@ -1372,5 +1438,17 @@ export class PdfService {
     }
 
     return doc;
+  }
+
+  private async loadImageAsDataUrl(url: string): Promise<string | null> {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
   }
 }

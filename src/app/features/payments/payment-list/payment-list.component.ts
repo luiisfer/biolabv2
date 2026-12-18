@@ -49,10 +49,13 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
       <!-- Encabezado Principal -->
       <div class="page-header">
         <div>
-          <h1 class="page-title">Control Financiero y Cuentas por Cobrar</h1>
-          <p class="page-subtitle">Arqueo de caja, registro de abonos y seguimiento de saldos pendientes</p>
+          <h1 class="page-title">Pagos Recibidos y Arqueo de Caja</h1>
+          <p class="page-subtitle">Historial de cobros ingresados, recibos de caja y desglose por método de pago</p>
         </div>
         <div class="header-actions">
+          <a mat-stroked-button color="primary" routerLink="/receivables" class="btn-new-payment">
+            <mat-icon>request_quote</mat-icon> Ver Cuentas por Cobrar
+          </a>
           <button mat-flat-button color="primary" class="btn-new-payment" (click)="openPaymentDialog()">
             <mat-icon>add_circle</mat-icon> Registrar Cobro / Abono
           </button>
@@ -110,19 +113,9 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
         </mat-card>
       </div>
 
-      <!-- Pestañas Principales: Historial de Cobros vs Cuentas por Cobrar -->
+      <!-- Contenedor Principal: Historial de Cobros / Arqueo de Caja -->
       <mat-card class="tabs-wrapper-card">
-        <mat-tab-group animationDuration="200ms" (selectedTabChange)="onTabChange($event.index)">
-          <!-- =================================================================
-               PESTAÑA 1: HISTORIAL DE PAGOS / ARQUEO DE CAJA
-               ================================================================= -->
-          <mat-tab>
-            <ng-template mat-tab-label>
-              <mat-icon class="tab-icon">payments</mat-icon>
-              Historial de Cobros / Arqueo ({{ paymentsTotalCount() }})
-            </ng-template>
-
-            <div class="tab-pane-content">
+        <div class="tab-pane-content">
               <!-- Filtros de Pagos -->
               <div class="filters-bar">
                 <form [formGroup]="paymentFilterForm" class="filter-form">
@@ -176,7 +169,7 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
               </div>
 
               <!-- Tabla de Pagos -->
-              <div class="table-container">
+              <div class="table-container desktop-only-table">
                 @if (isLoadingPayments()) {
                   <div class="loading-shade">
                     <mat-progress-spinner diameter="40" mode="indeterminate"></mat-progress-spinner>
@@ -287,6 +280,57 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
                 </table>
               </div>
 
+              <!-- Tarjetas Móviles de Historial de Pagos -->
+              <div class="mobile-cards-list">
+                @if (paymentsList().length === 0 && !isLoadingPayments()) {
+                  <div class="empty-state">
+                    <mat-icon>point_of_sale</mat-icon>
+                    <p class="empty-title">No hay transacciones de pago registradas</p>
+                    <p class="empty-sub">Ajuste los filtros o registre un nuevo abono.</p>
+                  </div>
+                }
+
+                @for (pay of paymentsList(); track pay.id) {
+                  <div class="mobile-data-card">
+                    <div class="m-card-header">
+                      <span class="receipt-code">REC-{{ (pay.id || '').substring(0, 8).toUpperCase() }}</span>
+                      <span class="method-tag" [ngClass]="pay.payment_method.toLowerCase()">
+                        {{ pay.payment_method }}
+                      </span>
+                    </div>
+
+                    <div class="m-card-body">
+                      <span class="m-card-title">{{ pay.patient?.last_names }}, {{ pay.patient?.first_names }}</span>
+                      <span class="m-card-subtitle">
+                        {{ pay.payment_date | date:'dd/MM/yyyy HH:mm' }} • Cajero: {{ pay.receiver?.full_name || 'Caja' }}
+                      </span>
+                    </div>
+
+                    <div class="m-card-grid">
+                      <div class="m-field">
+                        <span class="m-label">Orden Aplicada</span>
+                        <a [routerLink]="['/orders', pay.order_id]" class="order-link-pill" style="width: fit-content;">
+                          {{ pay.order?.order_number || '--' }}
+                        </a>
+                      </div>
+                      <div class="m-field">
+                        <span class="m-label">Monto Cobrado</span>
+                        <span class="m-val amount-val">Q{{ pay.amount | number:'1.2-2' }}</span>
+                      </div>
+                    </div>
+
+                    <div class="m-card-actions">
+                      <button mat-stroked-button color="primary" class="btn-m-grow" (click)="downloadReceipt(pay)">
+                        <mat-icon>picture_as_pdf</mat-icon> Recibo PDF
+                      </button>
+                      <button mat-icon-button (click)="printReceipt(pay)" aria-label="Imprimir">
+                        <mat-icon>print</mat-icon>
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+
               <!-- Paginador de Pagos -->
               <mat-paginator
                 [length]="paymentsTotalCount()"
@@ -295,138 +339,16 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
                 (page)="onPaymentsPageChange($event)"
                 showFirstLastButtons>
               </mat-paginator>
-            </div>
-          </mat-tab>
-
-          <!-- =================================================================
-               PESTAÑA 2: CUENTAS POR COBRAR (SALDOS PENDIENTES)
-               ================================================================= -->
-          <mat-tab>
-            <ng-template mat-tab-label>
-              <mat-icon class="tab-icon">pending_actions</mat-icon>
-              Cuentas por Cobrar ({{ receivablesTotalCount() }})
-            </ng-template>
-
-            <div class="tab-pane-content">
-              <!-- Filtro de Cuentas por Cobrar -->
-              <div class="filters-bar">
-                <mat-form-field appearance="outline" class="search-input" subscriptSizing="dynamic">
-                  <mat-label>Buscar orden o paciente</mat-label>
-                  <input matInput [formControl]="receivablesSearchControl" placeholder="Buscar por código, nombre o N° orden..." />
-                  <mat-icon matPrefix>search</mat-icon>
-                </mat-form-field>
-              </div>
-
-              <!-- Tabla de Cuentas por Cobrar -->
-              <div class="table-container">
-                @if (isLoadingReceivables()) {
-                  <div class="loading-shade">
-                    <mat-progress-spinner diameter="40" mode="indeterminate"></mat-progress-spinner>
-                    <span>Cargando cuentas por cobrar...</span>
-                  </div>
-                }
-
-                <table mat-table [dataSource]="receivablesList()" class="financial-table">
-                  <!-- N° de Orden -->
-                  <ng-container matColumnDef="order_number">
-                    <th mat-header-cell *matHeaderCellDef>N° Orden</th>
-                    <td mat-cell *matCellDef="let ord">
-                      <a [routerLink]="['/orders', ord.id]" class="order-link-pill">
-                        {{ ord.order_number }}
-                      </a>
-                    </td>
-                  </ng-container>
-
-                  <!-- Fecha de Emisión -->
-                  <ng-container matColumnDef="created_at">
-                    <th mat-header-cell *matHeaderCellDef>Fecha Ingreso</th>
-                    <td mat-cell *matCellDef="let ord">
-                      {{ ord.created_at | date:'dd/MM/yyyy HH:mm' }}
-                    </td>
-                  </ng-container>
-
-                  <!-- Paciente -->
-                  <ng-container matColumnDef="patient">
-                    <th mat-header-cell *matHeaderCellDef>Paciente</th>
-                    <td mat-cell *matCellDef="let ord">
-                      <div class="patient-stack">
-                        <a [routerLink]="['/patients', ord.patient_id]" class="patient-name-link">
-                          <strong>{{ ord.patient?.last_names }}, {{ ord.patient?.first_names }}</strong>
-                        </a>
-                        <span class="patient-sub">{{ ord.patient?.code }} • Tel: {{ ord.patient?.phone || 'S/T' }}</span>
-                      </div>
-                    </td>
-                  </ng-container>
-
-                  <!-- Total de la Orden -->
-                  <ng-container matColumnDef="total">
-                    <th mat-header-cell *matHeaderCellDef class="text-right">Total Orden</th>
-                    <td mat-cell *matCellDef="let ord" class="text-right">
-                      Q{{ ord.total | number:'1.2-2' }}
-                    </td>
-                  </ng-container>
-
-                  <!-- Total Abonado -->
-                  <ng-container matColumnDef="amount_paid">
-                    <th mat-header-cell *matHeaderCellDef class="text-right">Abonado</th>
-                    <td mat-cell *matCellDef="let ord" class="text-right">
-                      <span class="text-green">Q{{ ord.amount_paid | number:'1.2-2' }}</span>
-                    </td>
-                  </ng-container>
-
-                  <!-- Saldo Pendiente -->
-                  <ng-container matColumnDef="balance_due">
-                    <th mat-header-cell *matHeaderCellDef class="text-right">Saldo Pendiente</th>
-                    <td mat-cell *matCellDef="let ord" class="text-right">
-                      <strong class="text-red font-lg">Q{{ ord.balance_due | number:'1.2-2' }}</strong>
-                    </td>
-                  </ng-container>
-
-                  <!-- Acciones de Cobro -->
-                  <ng-container matColumnDef="actions">
-                    <th mat-header-cell *matHeaderCellDef class="text-center">Acciones</th>
-                    <td mat-cell *matCellDef="let ord" class="text-center">
-                      <button mat-flat-button color="primary" class="btn-pay-row" (click)="openPaymentDialogForOrder(ord)">
-                        <mat-icon>payments</mat-icon> Cobrar Saldo
-                      </button>
-                    </td>
-                  </ng-container>
-
-                  <tr mat-header-row *matHeaderRowDef="receivablesColumns"></tr>
-                  <tr mat-row *matRowDef="let row; columns: receivablesColumns;" class="table-row-hover"></tr>
-
-                  <tr class="mat-row" *matNoDataRow>
-                    <td class="mat-cell empty-table" [attr.colspan]="receivablesColumns.length">
-                      <div class="empty-state">
-                        <mat-icon>verified</mat-icon>
-                        <p class="empty-title">¡Excelente! No hay saldos pendientes</p>
-                        <p class="empty-sub">Todas las órdenes clínicas activas se encuentran totalmente pagadas.</p>
-                      </div>
-                    </td>
-                  </tr>
-                </table>
-              </div>
-
-              <!-- Paginador de Cuentas por Cobrar -->
-              <mat-paginator
-                [length]="receivablesTotalCount()"
-                [pageSize]="receivablesPageSize"
-                [pageSizeOptions]="[10, 25, 50]"
-                (page)="onReceivablesPageChange($event)"
-                showFirstLastButtons>
-              </mat-paginator>
-            </div>
-          </mat-tab>
-        </mat-tab-group>
+        </div>
       </mat-card>
     </div>
   `,
   styles: [`
     .payments-page {
-      padding: 1.5rem;
+      padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: 1.25rem;
     }
 
     .page-header {
@@ -441,11 +363,33 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
         font-weight: 700;
         color: var(--biolab-text-main);
         margin: 0;
+
+        @media (max-width: 640px) {
+          font-size: 1.35rem;
+        }
       }
       .page-subtitle {
         font-size: 0.9rem;
         color: var(--biolab-text-muted);
         margin: 0.25rem 0 0;
+
+        @media (max-width: 640px) {
+          font-size: 0.8rem;
+        }
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+
+        @media (max-width: 540px) {
+          width: 100%;
+          a, button {
+            flex: 1 1 auto;
+          }
+        }
       }
 
       .btn-new-payment {
@@ -453,7 +397,12 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
         font-weight: 600;
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 0.5rem;
+
+        @media (max-width: 540px) {
+          width: 100%;
+        }
       }
     }
 
@@ -552,6 +501,15 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
         .quick-presets {
           display: flex;
           gap: 0.35rem;
+          flex-wrap: wrap;
+
+          @media (max-width: 640px) {
+            width: 100%;
+            button {
+              flex: 1 1 auto;
+              height: 40px;
+            }
+          }
 
           button {
             height: 48px;
@@ -564,18 +522,26 @@ import { PaymentDialogComponent } from '../payment-dialog/payment-dialog.compone
         }
 
         .search-input {
-          flex: 1 1 240px;
-          min-width: 200px;
+          flex: 2 1 250px;
+          min-width: 230px;
         }
 
         .select-input {
-          flex: 1 1 160px;
-          min-width: 140px;
+          flex: 1 1 195px;
+          min-width: 185px;
         }
 
         .date-input {
-          flex: 1 1 140px;
-          min-width: 125px;
+          flex: 1 1 180px;
+          min-width: 175px;
+        }
+
+        @media (max-width: 640px) {
+          .search-input, .select-input, .date-input {
+            flex: 1 1 100%;
+            min-width: 0;
+            width: 100%;
+          }
         }
       }
     }

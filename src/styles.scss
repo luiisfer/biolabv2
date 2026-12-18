@@ -45,8 +45,13 @@ $biolab-theme: mat.define-theme((
   --biolab-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
 
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 html {
   height: 100%;
+  overflow-x: hidden;
   @include mat.all-component-themes($biolab-theme);
 }
 
@@ -54,10 +59,12 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
   font-family: 'Inter', Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background-color: var(--biolab-bg);
   color: var(--biolab-text-main);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Utilidades Comunes de Laboratorio */
@@ -67,6 +74,10 @@ body {
   border-radius: var(--biolab-radius);
   box-shadow: var(--biolab-shadow);
   padding: 1.5rem;
+
+  @media (max-width: 640px) {
+    padding: 1rem;
+  }
 }
 
 .status-badge {
@@ -186,6 +197,20 @@ body {
    Ajustes Globales de Contraste y Tipografía en Controles Material
    ============================================================================== */
 
+/* Alineación vertical perfecta de iconos y texto en todos los botones Material */
+.mat-mdc-button-base .mdc-button__label {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.45rem;
+  line-height: 1.2 !important;
+
+  .mat-icon {
+    margin: 0 !important;
+    vertical-align: middle;
+  }
+}
+
 /* Asegurar contraste óptimo en botones principales (Blanco sobre Azul Médico) */
 .mat-mdc-unelevated-button.mat-primary,
 .mat-mdc-raised-button.mat-primary,
@@ -217,31 +242,23 @@ button[mat-raised-button][color="primary"] {
   }
 }
 
-/* Ajustes de Form Fields para evitar que etiquetas se corten o desborden */
+/* Ajustes de Form Fields para mostrar siempre las etiquetas completas y legibles */
 .mat-mdc-form-field {
   .mat-mdc-text-field-wrapper {
     background-color: #ffffff;
   }
 
-  .mdc-notched-outline__notch {
-    max-width: calc(100% - 24px) !important;
+  /* Etiqueta flotante clara, legible y sin recortes artificiales dentro del notch */
+  .mdc-floating-label--float-above {
+    font-weight: 600 !important;
+    color: #334155 !important;
   }
 
-  .mdc-floating-label,
-  .mat-mdc-floating-label {
-    font-size: 0.85rem !important;
-    max-width: calc(100% - 32px) !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
+  &.mat-focused .mdc-floating-label--float-above {
+    color: #0284c7 !important;
   }
 
-  /* Si tiene icono prefijo (como buscador con lupa), limitar ancho de la etiqueta en reposo */
-  .mdc-text-field--with-leading-icon .mdc-floating-label:not(.mdc-floating-label--float-above) {
-    max-width: calc(100% - 64px) !important;
-  }
-
-  /* Evitar desbordamientos en inputs y selectores */
+  /* Evitar desbordamientos en valores de inputs y selectores */
   .mat-mdc-input-element,
   .mat-mdc-select-value {
     overflow: hidden;
@@ -272,4 +289,191 @@ button[mat-raised-button][color="primary"] {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+/* ==============================================================================
+   ADAPTACIÓN MÓVIL GLOBAL (Modales, Paginadores, Tablas y Tarjetas Móviles)
+   ============================================================================== */
+
+.biolab-table-container,
+.table-container,
+.table-responsive {
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Visibilidad Responsiva: Tabla en Escritorio vs Tarjetas Clínicas en Móvil */
+.mobile-cards-list {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .desktop-only-table {
+    display: none !important;
+  }
+
+  .mobile-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: #f8fafc;
+  }
+
+  /* Modales y Diálogos Material adaptados al 100% en móviles */
+  .cdk-overlay-pane.mat-mdc-dialog-panel {
+    max-width: 96vw !important;
+    width: 96vw !important;
+  }
+
+  .mat-mdc-dialog-surface {
+    border-radius: 12px !important;
+  }
+
+  /* Paginador compacto y adaptable sin recortes laterales */
+  .mat-mdc-paginator {
+    .mat-mdc-paginator-outer-container {
+      .mat-mdc-paginator-container {
+        justify-content: center !important;
+        flex-wrap: wrap !important;
+        padding: 0.5rem !important;
+        gap: 0.35rem !important;
+        min-height: auto !important;
+      }
+
+      .mat-mdc-paginator-page-size {
+        margin-right: 0.25rem !important;
+        align-items: center !important;
+      }
+
+      .mat-mdc-paginator-page-size-label {
+        margin: 0 4px !important;
+        font-size: 0.75rem !important;
+      }
+
+      .mat-mdc-paginator-range-actions {
+        flex-wrap: nowrap;
+      }
+
+      .mat-mdc-paginator-range-label {
+        margin: 0 6px !important;
+        font-size: 0.75rem !important;
+      }
+    }
+  }
+}
+
+/* Diseño Estándar de Tarjeta Operativa para Móviles */
+.mobile-data-card {
+  background: #ffffff;
+  border: 1px solid var(--biolab-border);
+  border-radius: 10px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+
+  .m-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .m-card-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .m-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+
+    .m-card-title {
+      font-size: 0.975rem;
+      font-weight: 700;
+      color: var(--biolab-text-main);
+      margin: 0;
+      line-height: 1.3;
+      text-decoration: none;
+    }
+
+    .m-card-subtitle {
+      font-size: 0.785rem;
+      color: var(--biolab-text-muted);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+
+      mat-icon {
+        font-size: 14px;
+        width: 14px;
+        height: 14px;
+      }
+    }
+  }
+
+  .m-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+    background: #f8fafc;
+    border: 1px solid #f1f5f9;
+    border-radius: 8px;
+    padding: 0.6rem 0.75rem;
+
+    .m-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+
+      &.full-span {
+        grid-column: 1 / -1;
+      }
+
+      .m-label {
+        font-size: 0.68rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--biolab-text-muted);
+      }
+
+      .m-val {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--biolab-text-main);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+
+  .m-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .m-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    padding-top: 0.55rem;
+    border-top: 1px solid #f1f5f9;
+
+    .btn-m-grow {
+      flex: 1 1 auto;
+      min-height: 38px;
+    }
+  }
 }

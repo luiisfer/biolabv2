@@ -141,6 +141,7 @@ interface ParameterRowState {
 
                     <!-- Entrada del Resultado -->
                     <td>
+                      <span class="mobile-field-label">Resultado del Parámetro</span>
                       @if (row.parameter.data_type === 'NUMERIC') {
                         <div class="input-with-spin">
                           <input
@@ -281,8 +282,10 @@ interface ParameterRowState {
       max-width: 820px;
 
       @media (max-width: 768px) {
-        min-width: 100%;
-        padding: 1rem;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        padding: 0.9rem;
       }
     }
 
@@ -416,6 +419,44 @@ interface ParameterRowState {
           background-color: #fffaf0;
         }
       }
+
+      @media (max-width: 640px) {
+        thead {
+          display: none;
+        }
+        tbody {
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+        }
+        tr.param-row {
+          display: flex;
+          flex-direction: column;
+          gap: 0.45rem;
+          border: 1px solid var(--biolab-border);
+          border-radius: 8px;
+          padding: 0.75rem;
+          background: #ffffff;
+        }
+        td {
+          display: block;
+          width: 100% !important;
+          padding: 0;
+          border-bottom: none;
+        }
+      }
+    }
+
+    .mobile-field-label {
+      display: none;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 0.25rem;
+
+      @media (max-width: 640px) {
+        display: block;
+      }
     }
 
     .param-name-cell {
@@ -494,9 +535,16 @@ interface ParameterRowState {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
       padding-top: 0.85rem;
 
       .actions-left {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+
         .version-tag {
           font-size: 0.75rem;
           color: var(--biolab-text-muted);
@@ -510,6 +558,15 @@ interface ParameterRowState {
         display: flex;
         gap: 0.5rem;
         align-items: center;
+        flex-wrap: wrap;
+
+        @media (max-width: 640px) {
+          width: 100%;
+          button {
+            flex: 1 1 auto;
+            justify-content: center;
+          }
+        }
 
         button {
           height: 40px;

@@ -68,11 +68,8 @@ BEGIN
         END
     WHERE id = p_order_id;
 
-    -- Actualizar pruebas de la orden que estén pendientes o en proceso a CANCELADO
-    UPDATE public.order_tests
-    SET status = 'CANCELADO'
-    WHERE order_id = p_order_id AND status IN ('PENDIENTE', 'EN_PROCESO');
-
+    -- Ampliar restricción de estados si aún no incluye CANCELADO, o conservar estado al eliminar lógicamente la orden
+    -- (La orden queda filtrada globalmente mediante orders.deleted_at IS NULL)
     RETURN jsonb_build_object(
         'success', true,
         'order_id', p_order_id

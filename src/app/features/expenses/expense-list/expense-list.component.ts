@@ -146,7 +146,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
           </div>
         }
 
-        <div class="table-container">
+        <div class="table-container desktop-only-table">
           <table mat-table [dataSource]="expenses()" class="expenses-table">
             <!-- Fecha -->
             <ng-container matColumnDef="expense_date">
@@ -223,6 +223,55 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
           </table>
         </div>
 
+        <!-- Tarjetas Operativas para Móviles -->
+        <div class="mobile-cards-list">
+          @if (expenses().length === 0 && !isLoading()) {
+            <div class="empty-state">
+              <mat-icon>receipt_long</mat-icon>
+              <p class="empty-title">No hay gastos operativos registrados</p>
+              <p class="empty-sub">Utilice el botón "Registrar Gasto" para agregar desembolsos.</p>
+            </div>
+          }
+
+          @for (exp of expenses(); track exp.id) {
+            <div class="mobile-data-card">
+              <div class="m-card-header">
+                <span class="category-badge" [ngClass]="getCategoryClass(exp.category)">
+                  {{ formatCategory(exp.category) }}
+                </span>
+                <span class="m-card-subtitle">{{ exp.expense_date | date:'dd/MM/yyyy' }}</span>
+              </div>
+
+              <div class="m-card-body">
+                <span class="m-card-title">{{ exp.description }}</span>
+                @if (exp.notes) {
+                  <span class="m-card-subtitle">{{ exp.notes }}</span>
+                }
+              </div>
+
+              <div class="m-card-grid">
+                <div class="m-field">
+                  <span class="m-label">Monto</span>
+                  <span class="m-val expense-amount">Q{{ exp.amount | number:'1.2-2' }}</span>
+                </div>
+                <div class="m-field">
+                  <span class="m-label">Registrado por</span>
+                  <span class="m-val">{{ exp.user?.full_name || 'Admin' }}</span>
+                </div>
+              </div>
+
+              <div class="m-card-actions">
+                <button mat-stroked-button color="primary" class="btn-m-grow" (click)="openExpenseModal(exp)">
+                  <mat-icon>edit</mat-icon> Editar
+                </button>
+                <button mat-icon-button color="warn" (click)="confirmDelete(exp)" aria-label="Eliminar gasto">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
         <mat-paginator
           [length]="totalCount()"
           [pageSize]="pageSize"
@@ -235,10 +284,10 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
   `,
   styles: [`
     .expenses-page {
-      padding: 1.5rem;
+      padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: 1.25rem;
     }
 
     .page-header {
@@ -253,11 +302,25 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         font-weight: 700;
         color: var(--biolab-text-main);
         margin: 0;
+
+        @media (max-width: 640px) {
+          font-size: 1.35rem;
+        }
       }
       .page-subtitle {
         font-size: 0.9rem;
         color: var(--biolab-text-muted);
         margin: 0.25rem 0 0;
+
+        @media (max-width: 640px) {
+          font-size: 0.8rem;
+        }
+      }
+
+      .header-actions {
+        @media (max-width: 540px) {
+          width: 100%;
+        }
       }
 
       .btn-new-expense {
@@ -265,7 +328,12 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         font-weight: 600;
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 0.5rem;
+
+        @media (max-width: 540px) {
+          width: 100%;
+        }
       }
     }
 
@@ -324,12 +392,20 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       .filter-form {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.75rem;
+        gap: 0.85rem;
         align-items: center;
 
-        .search-field { flex: 1 1 240px; min-width: 200px; }
-        .select-field { flex: 1 1 180px; min-width: 150px; }
-        .date-field { flex: 1 1 140px; min-width: 130px; }
+        .search-field { flex: 2 1 250px; min-width: 230px; }
+        .select-field { flex: 1 1 200px; min-width: 190px; }
+        .date-field { flex: 1 1 180px; min-width: 175px; }
+
+        @media (max-width: 640px) {
+          .search-field, .select-field, .date-field {
+            flex: 1 1 100%;
+            min-width: 0;
+            width: 100%;
+          }
+        }
       }
     }
 

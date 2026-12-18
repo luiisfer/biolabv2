@@ -41,10 +41,11 @@ export class PaymentService {
         .from('payments')
         .select(`
           *,
-          order:orders(id, order_number, total, amount_paid, balance_due, payment_status, created_at),
+          order:orders!inner(id, order_number, total, amount_paid, balance_due, payment_status, created_at, deleted_at),
           patient:patients(id, code, first_names, last_names, identification_document, phone),
           receiver:user_profiles!received_by(id, full_name, role)
-        `, { count: 'exact' });
+        `, { count: 'exact' })
+        .is('order.deleted_at', null);
 
       if (options?.patientId) {
         query = query.eq('patient_id', options.patientId);
@@ -122,7 +123,7 @@ export class PaymentService {
         .select(`
           *,
           order:orders(id, order_number, total, amount_paid, balance_due, payment_status, created_at),
-          patient:patients(id, code, first_names, last_names, identification_document, phone, gender, age),
+          patient:patients(id, code, first_names, last_names, identification_document, phone, gender, birth_date),
           receiver:user_profiles!received_by(id, full_name, role)
         `)
         .eq('id', paymentId)
@@ -144,16 +145,18 @@ export class PaymentService {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
     try {
-      // 1. Pagos del día de hoy
+      // 1. Pagos del día de hoy (solo de órdenes activas)
       const { data: todayPayments } = await this.supabase.client
         .from('payments')
-        .select('amount, payment_method')
+        .select('amount, payment_method, order:orders!inner(deleted_at)')
+        .is('order.deleted_at', null)
         .gte('payment_date', `${todayStr}T00:00:00Z`);
 
-      // 2. Pagos de todo el mes en curso
+      // 2. Pagos de todo el mes en curso (solo de órdenes activas)
       const { data: monthPayments } = await this.supabase.client
         .from('payments')
-        .select('amount, payment_method')
+        .select('amount, payment_method, order:orders!inner(deleted_at)')
+        .is('order.deleted_at', null)
         .gte('payment_date', monthStart);
 
       // 3. Cuentas por cobrar (órdenes activas con saldo pendiente > 0)
@@ -207,6 +210,9 @@ export class PaymentService {
    */
   async getPendingReceivables(options?: {
     search?: string;
+    statusFilter?: 'CON_SALDO' | 'PENDIENTE' | 'PARCIAL' | 'PAGADO' | 'TODAS';
+    startDate?: string;
+    endDate?: string;
     limit?: number;
     offset?: number;
   }): Promise<{ data: Order[]; count: number; error?: string }> {
@@ -216,10 +222,25 @@ export class PaymentService {
         .select(`
           *,
           patient:patients(*),
+          items:order_items(*),
           creator:user_profiles!created_by(id, full_name, role)
         `, { count: 'exact' })
-        .is('deleted_at', null)
-        .gt('balance_due', 0);
+        .is('deleted_at', null);
+
+      const filterMode = options?.statusFilter || 'CON_SALDO';
+      if (filterMode === 'CON_SALDO') {
+        query = query.gt('balance_due', 0);
+      } else if (filterMode === 'PENDIENTE' || filterMode === 'PARCIAL' || filterMode === 'PAGADO') {
+        query = query.eq('payment_status', filterMode);
+      }
+
+      if (options?.startDate) {
+        query = query.gte('created_at', `${options.startDate}T00:00:00Z`);
+      }
+
+      if (options?.endDate) {
+        query = query.lte('created_at', `${options.endDate}T23:59:59Z`);
+      }
 
       if (options?.search && options.search.trim()) {
         const term = options.search.trim();

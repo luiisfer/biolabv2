@@ -117,8 +117,12 @@ export class DashboardComponent implements OnInit {
     switch (status) {
       case 'PENDIENTE': return 'status-badge-amber';
       case 'EN_PROCESO': return 'status-badge-blue';
-      case 'COMPLETADA': return 'status-badge-emerald';
+      case 'COMPLETADO':
+      case 'COMPLETADA':
+      case 'VALIDADO': return 'status-badge-emerald';
+      case 'ENTREGADO':
       case 'ENTREGADA': return 'status-badge-purple';
+      case 'CANCELADO':
       case 'CANCELADA': return 'status-badge-red';
       default: return 'status-badge-gray';
     }

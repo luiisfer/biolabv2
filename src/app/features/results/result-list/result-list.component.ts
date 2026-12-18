@@ -21,6 +21,7 @@ import { PdfService } from '../../../core/services/pdf.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { SendEmailDialogComponent } from '../../../shared/components/send-email-dialog/send-email-dialog.component';
 import { TestStatus } from '../../../core/models';
 import { ResultEntryDialogComponent } from '../result-entry-dialog/result-entry-dialog.component';
 import { ResultValidateDialogComponent } from '../result-validate-dialog/result-validate-dialog.component';
@@ -158,7 +159,7 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
           </div>
         }
 
-        <div class="table-container">
+        <div class="table-container desktop-only-table">
           <table mat-table [dataSource]="orderTests()" class="results-table">
             <!-- N° Orden -->
             <ng-container matColumnDef="order">
@@ -267,10 +268,13 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
                     </button>
                   }
 
-                  <!-- Descarga de Informe PDF Oficial (solo para estados con resultados generados) -->
+                  <!-- Descarga y Envío de Informe PDF Oficial (solo para estados con resultados generados) -->
                   @if (row.status === 'COMPLETADO' || row.status === 'VALIDADO' || row.status === 'ENTREGADO') {
                     <button mat-icon-button color="primary" (click)="downloadReport(row)" matTooltip="Descargar Informe de Resultados (PDF)">
                       <mat-icon>picture_as_pdf</mat-icon>
+                    </button>
+                    <button mat-icon-button color="primary" (click)="emailReport(row)" matTooltip="Enviar Informe PDF por Correo">
+                      <mat-icon>forward_to_inbox</mat-icon>
                     </button>
                     <button mat-icon-button (click)="printReport(row)" matTooltip="Imprimir Informe">
                       <mat-icon>print</mat-icon>
@@ -302,6 +306,101 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
           </table>
         </div>
 
+        <!-- Vista de Tarjetas Operativas para Móviles -->
+        <div class="mobile-cards-list">
+          @if (orderTests().length === 0 && !isLoading()) {
+            <div class="empty-state">
+              <mat-icon>biotech</mat-icon>
+              <p class="empty-title">No hay estudios en la cola de trabajo</p>
+              <p class="empty-sub">Ajuste los filtros de estado o busque por número de orden.</p>
+            </div>
+          }
+
+          @for (row of orderTests(); track row.id) {
+            <div class="mobile-data-card">
+              <div class="m-card-header">
+                <a [routerLink]="['/orders', row.order_id]" class="order-link-pill">
+                  {{ row.order?.order_number || '--' }}
+                </a>
+                <span class="status-badge" [ngClass]="getStatusBadgeClass(row.status)">
+                  {{ row.status }}
+                </span>
+              </div>
+
+              <div class="m-card-body">
+                <span class="m-card-title">{{ row.study?.name }}</span>
+                <div class="m-card-subtitle">
+                  <span class="sample-tag">
+                    <mat-icon>science</mat-icon> {{ row.study?.sample_type }}
+                  </span>
+                  <span>• {{ row.order?.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+              </div>
+
+              <div class="m-card-grid">
+                <div class="m-field full-span">
+                  <span class="m-label">Paciente</span>
+                  <span class="m-val">
+                    {{ row.order?.patient?.last_names }}, {{ row.order?.patient?.first_names }}
+                    ({{ calculateAge(row.order?.patient?.birth_date) }}a • {{ row.order?.patient?.gender === 'M' ? 'M' : 'F' }})
+                  </span>
+                </div>
+                <div class="m-field full-span">
+                  <span class="m-label">Trazabilidad</span>
+                  <span class="m-val">
+                    @if (row.results?.[0]?.technician?.full_name) {
+                      Téc: {{ row.results?.[0]?.technician?.full_name }}
+                    }
+                    @if (row.validator?.full_name || row.results?.[0]?.validator?.full_name) {
+                      • Val: {{ row.validator?.full_name || row.results?.[0]?.validator?.full_name }}
+                    }
+                    @if (!row.results?.[0]?.technician?.full_name && !row.validator?.full_name && !row.results?.[0]?.validator?.full_name) {
+                      <span class="staff-empty">Sin procesar</span>
+                    }
+                  </span>
+                </div>
+              </div>
+
+              <div class="m-card-actions">
+                @if (row.status === 'PENDIENTE' || row.status === 'EN_PROCESO') {
+                  <button mat-flat-button color="primary" class="btn-m-grow" (click)="openResultEntry(row)">
+                    <mat-icon>edit_note</mat-icon> Ingresar Resultado
+                  </button>
+                } @else if (row.status === 'COMPLETADO') {
+                  <button mat-flat-button color="accent" class="btn-m-grow" (click)="openValidateDialog(row)">
+                    <mat-icon>verified</mat-icon> Validar
+                  </button>
+                  <button mat-stroked-button (click)="openResultEntry(row)">
+                    <mat-icon>edit</mat-icon> Editar
+                  </button>
+                } @else if (row.status === 'VALIDADO') {
+                  <button mat-stroked-button color="primary" class="btn-m-grow" (click)="openResultEntry(row)">
+                    <mat-icon>visibility</mat-icon> Ver / Corregir
+                  </button>
+                }
+
+                @if (row.status === 'COMPLETADO' || row.status === 'VALIDADO' || row.status === 'ENTREGADO') {
+                  <button mat-icon-button color="primary" (click)="downloadReport(row)" aria-label="Descargar PDF">
+                    <mat-icon>picture_as_pdf</mat-icon>
+                  </button>
+                  <button mat-icon-button color="primary" (click)="emailReport(row)" aria-label="Enviar PDF por Correo">
+                    <mat-icon>forward_to_inbox</mat-icon>
+                  </button>
+                  <button mat-icon-button (click)="printReport(row)" aria-label="Imprimir">
+                    <mat-icon>print</mat-icon>
+                  </button>
+                }
+
+                @if (isAdmin() && row.status !== 'PENDIENTE') {
+                  <button mat-icon-button color="warn" (click)="confirmDeleteResult(row)" aria-label="Borrar resultados">
+                    <mat-icon>delete_sweep</mat-icon>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
         <mat-paginator
           [length]="totalCount()"
           [pageSize]="pageSize"
@@ -314,10 +413,14 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
   `,
   styles: [`
     .results-page {
-      padding: 1.5rem;
+      padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: 1.25rem;
+
+      @media (max-width: 640px) {
+        gap: 1rem;
+      }
     }
 
     .page-header {
@@ -326,11 +429,19 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
         font-weight: 700;
         color: var(--biolab-text-main);
         margin: 0;
+
+        @media (max-width: 640px) {
+          font-size: 1.35rem;
+        }
       }
       .page-subtitle {
         font-size: 0.9rem;
         color: var(--biolab-text-muted);
         margin: 0.25rem 0 0;
+
+        @media (max-width: 640px) {
+          font-size: 0.8rem;
+        }
       }
     }
 
@@ -338,6 +449,11 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 1rem;
+
+      @media (max-width: 540px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+      }
 
       .metric-card {
         padding: 1.15rem;
@@ -347,6 +463,11 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
         border: 1px solid var(--biolab-border);
         background: #ffffff;
 
+        @media (max-width: 540px) {
+          padding: 0.85rem;
+          gap: 0.65rem;
+        }
+
         .metric-icon {
           width: 48px;
           height: 48px;
@@ -354,6 +475,12 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
           display: flex;
           align-items: center;
           justify-content: center;
+          flex-shrink: 0;
+
+          @media (max-width: 540px) {
+            width: 38px;
+            height: 38px;
+          }
 
           mat-icon { font-size: 26px; width: 26px; height: 26px; }
 
@@ -410,11 +537,19 @@ import { ResultValidateDialogComponent } from '../result-validate-dialog/result-
       .filter-fields-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.75rem;
+        gap: 0.85rem;
         align-items: center;
 
-        .search-input { flex: 1 1 240px; min-width: 200px; }
-        .date-input { flex: 1 1 140px; min-width: 130px; }
+        .search-input { flex: 2 1 260px; min-width: 240px; }
+        .date-input { flex: 1 1 180px; min-width: 175px; }
+
+        @media (max-width: 640px) {
+          .search-input, .date-input {
+            flex: 1 1 100%;
+            min-width: 0;
+            width: 100%;
+          }
+        }
       }
     }
 
@@ -817,6 +952,29 @@ export class ResultListComponent implements OnInit {
     } catch (err: any) {
       this.snackBar.open('Error al abrir vista de impresión.', 'Cerrar', { duration: 3000 });
     }
+  }
+
+  emailReport(row: any): void {
+    const patient = row.order?.patient;
+    const patientName = patient ? `${patient.first_names} ${patient.last_names}` : 'Paciente';
+
+    const dialogRef = this.dialog.open(SendEmailDialogComponent, {
+      width: '520px',
+      maxWidth: '95vw',
+      data: {
+        orderId: row.order_id,
+        orderNumber: row.order?.order_number || '',
+        patientId: patient?.id,
+        patientName,
+        patientEmail: patient?.email || ''
+      }
+    });
+
+    dialogRef.afterClosed().subscribe(res => {
+      if (res?.sent && patient && res.email) {
+        patient.email = res.email;
+      }
+    });
   }
 
   confirmDeleteResult(row: any): void {
